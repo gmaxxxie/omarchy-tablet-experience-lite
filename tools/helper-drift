@@ -11,7 +11,7 @@
 # prefix, and lists the ones that deliberately diverged:
 #
 #   shared (must match):   mousehop  rotate  vtext
-#   lite-only (no sync):   vk  orient  kbdetect  install-wvkbd  state  single
+#   lite-only (no sync):   vk  orient  kbdetect  install-wvkbd  state
 #                          mousehop-toggle  folio-touchpad
 #
 # The lite-only ones differ by design: no touch-gesture daemon or squeekboard
@@ -42,7 +42,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 SHARED=(mousehop rotate vtext)
-LITE_ONLY=(vk orient kbdetect install-wvkbd state mousehop-toggle single folio-touchpad)
+LITE_ONLY=(vk orient kbdetect install-wvkbd state mousehop-toggle folio-touchpad)
 
 log()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 bad()  { printf '\033[1;31m  !! \033[0m %s\n' "$*" >&2; }

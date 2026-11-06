@@ -112,6 +112,9 @@ for src in "$REPO_ROOT"/scripts/tlit-*; do
   [ -f "$src" ] || continue
   remove_if_same "$BIN_DIR/$(basename "$src")" "$src" "helper script"
 done
+# v2.4 retired the single-window layout; drop a helper an older install left.
+[ -e "$BIN_DIR/tlit-single" ] && run rm -f "$BIN_DIR/tlit-single" \
+  && log "removed retired helper: $BIN_DIR/tlit-single"
 
 # ------------------------------------------------ folio touchpad rescue
 # The only system-side install: helper in /usr/local/bin, one systemd unit, one

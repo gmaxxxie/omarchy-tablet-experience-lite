@@ -1,7 +1,7 @@
 # Omarchy Tablet Lite
 
 **平板上的核心功能：Home 触摸启动器、虚拟键盘、Omarchy 听写的触屏入口、
-屏幕旋转、单窗口布局 —— 其余一概不要。**它是
+屏幕旋转、键盘驱动的平板模式 —— 其余一概不要。**它是
 [omarchy-tablet-experience](https://github.com/gmaxxxie/omarchy-tablet-experience)
 的轻量分支，适合只想要这几件事的 2-in-1：完整的状态机、手写、窗口关闭/移
 工作区、状态栏精简这些都不装。和完整版不同，这里没有单独的「模式」要管理：
@@ -17,13 +17,6 @@
   Omarchy 自己的 —— `Home.qml` 是本插件的 `menu` 入口，shell 因此把 `appLibrary`
   交给它，而不是这里再读一遍 `.desktop`。点搜索框会升起屏幕键盘，关闭 Home 时如果
   键盘是 Home 升起来的就一并收起。收藏存在 `tlit-state` 里，重启不丢。
-
-- **单窗口布局** —— 状态栏 **⛶** 按钮把平板变成「一次一个应用」：当前焦点窗口在
-  内屏最大化（用 Hyprland 的 internal 最大化态，状态栏仍然够得着），之后焦点换到
-  别的窗口就跟着换。再点一次，把**动过的每一个**窗口原样放回去。`tlit-single` 先
-  写记录再改窗口，记录放在按会话隔离的日志里，所以 shell 崩了或重载也不会留下一个
-  最大化窗口却没人能还原。外接屏、浮动对话框、固定/分组窗口、特殊工作区一律不碰，
-  应用自己请求的真全屏也尊重。
 
 - **虚拟键盘** —— `wvkbd-deskintl`，wlroots 原生，带 **Ctrl / Super / Alt /
   Shift / AltGr**、**F1–F12**、**数字行**（中文候选词）和**方向键**。为平板
@@ -71,7 +64,7 @@
   键盘并隐藏，锁屏下升起时不需要在已锁定的会话里新建 Wayland 客户端。
 
 - **竖屏时状态栏自动折叠** —— 在 90°/270° 竖屏下，触控图标（主页 /
-  键盘 / 语音 / 旋转 / 单窗口）折叠成一个**平板按钮**，点开弹窗后以触屏大小
+  键盘 / 语音 / 旋转）折叠成一个**平板按钮**，点开弹窗后以触屏大小
   提供同样的操作；横屏仍保留一键直达的图标。这样竖屏窄状态栏里图标不会
   再和时钟挤在一起。
 
@@ -91,7 +84,7 @@
   拆装键盘自己就好了。手动：`sudo tlit-folio-touchpad`。
 
 有意去掉：完整的状态机（进模式时的旋转预设、接键盘时重置屏幕、状态栏精简）、
-手写、窗口管理、多点触控手势（底部上滑调键盘的守护进程已删——▼ 键、`SUPER+U`
+手写、窗口管理（关闭 / 移工作区 / 单窗口布局）、多点触控手势（底部上滑调键盘的守护进程已删——▼ 键、`SUPER+U`
 和状态栏按钮已经够用）、SDDM 登录界面改动（锁屏已支持）。v2.3 的键盘模式只做
 「有物理键盘时触屏用不上的东西」：屏幕键盘/语音入口和传感器旋转。
 
@@ -151,13 +144,12 @@ udev 规则；`--no-system` 可跳过）之外，所有写入都在 `$HOME` 内�
 |---|---|
 | Home 启动器 | 状态栏 **⌂** · `omarchy-shell maxt.tablet-lite homeToggle` · `omarchy-shell shell toggle maxt.tablet-lite` |
 | 加/减收藏 | 长按图标（**收藏**和**全部应用**页都可以） |
-| 单窗口开/关 | 状态栏 **⛶** · 竖屏弹窗里的一行 · `omarchy-shell maxt.tablet-lite singleAppToggle` |
 | 开关虚拟键盘 | `SUPER+U` · 状态栏 **⌨** · `omarchy-shell maxt.tablet-lite keyboardToggle` |
 | 收起键盘 | 键盘上的 **▼** 键 |
 | 旋转 | 状态栏 **⟳** → 选择面板（自动 / 0° / 90° / 180° / 270°）· `SUPER+SHIFT+R` 步进 · `omarchy-shell maxt.tablet-lite rotationNext` |
 | 传感器自动旋转（默认） | 面板里的**自动** · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
 | 指定角度 | 面板里的角度行 · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
-| 竖屏状态栏 | 图标折叠成一个**平板按钮** → 弹窗里选 主页 / 键盘 / 语音 / 旋转 / 单窗口 |
+| 竖屏状态栏 | 图标折叠成一个**平板按钮** → 弹窗里选 主页 / 键盘 / 语音 / 旋转 / 平板模式 |
 | 键盘模式 | 自动：拆下 → 平板，接上 → 笔记本。弹层里显示检测到的键盘，并可开关**自动切换** / **平板模式**；`omarchy-shell maxt.tablet-lite setAutoSwitch off` |
 | 锁屏键盘 | 锁屏自动升起；密码框右侧浮动 **⌨** 按钮可重调；**▼** 收起 |
 | 开/关语音浮层 | 状态栏 **🎤** · `omarchy-shell maxt.tablet-lite voiceInputToggle` |
@@ -172,11 +164,8 @@ IPC：`getState` · `voiceInputToggle|Show|Hide` ·
 `keyboardToggle|Show|Hide` · `setAutoSwitch <on|off>` ·
 `setTabletMode <tablet|laptop>` · `cliKeysToggle` · `clearNow` ·
 `rotationNext|rotationPrev` · `setRotation <auto|0|1|2|3>` · `autoRotateToggle` ·
-`homeToggle|Show|Hide` · `singleAppToggle|On|Off`
+`homeToggle|Show|Hide`
 （`omarchy-shell maxt.tablet-lite <method>`）。
-
-`tlit-single on|off|toggle|reconcile|status` 也可以直接调（`--dry-run`、
-`--verbose`），`status` 会把日志打成 JSON。
 
 ## 卸载
 

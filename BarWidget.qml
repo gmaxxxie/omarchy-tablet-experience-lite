@@ -9,15 +9,13 @@ import qs.Ui
 //   🎤 voice input overlay (hold to talk)
 //   ⟳  rotation: opens ONE picker — auto (default) / 0° / 90° / 180° / 270°
 //      plus ⟲ ⟳ 90° steps — instead of a separate auto-rotate icon
-//   ⛶  single window: maximize the focused app on this screen, and put every
-//      window back when tapped again
 //
 // In PORTRAIT the bar is much narrower and the icons would collide with the
 // clock/centre widgets, so all of them fold into one tablet button whose popup
 // carries the same actions at touch size. The keyboard highlights while the
 // wvkbd layer is mapped, the mic while the overlay is open, the rotate icon
-// whenever the screen is rotated or sensor-following is on, Home while the
-// launcher is open, and ⛶ while the single-window layout is on.
+// whenever the screen is rotated or sensor-following is on, and Home while the
+// launcher is open. v2.4 dropped the single-window layout.
 Panel {
   id: root
   moduleName: "maxt.tablet-lite"
@@ -32,7 +30,7 @@ Panel {
 
   // v2.3: the folio keyboard's presence is the tablet mode. In laptop mode the
   // touch-only entry points (keyboard, voice) are hidden — a real keyboard is
-  // attached — while Home / rotation / single-window stay available.
+  // attached — while Home / rotation stay available.
   readonly property bool tabletMode: root.service ? root.service.tabletMode : true
 
   implicitWidth: row.implicitWidth
@@ -124,21 +122,6 @@ Panel {
       }
     }
 
-    // Single window: one app at a time on this screen, restorable.
-    WidgetButton {
-      id: singleButton
-      bar: root.bar
-      visible: !root.portrait
-      text: "\uF065"          // fa-expand
-      active: root.service ? root.service.singleApp : false
-      tooltipText: root.service && root.service.singleApp
-        ? root.label("single.tip.on", "Single window is on — tap to bring the desktop back")
-        : root.label("single.tip.off", "Single window — maximize the focused app on this screen")
-      onPressed: function() {
-        if (root.service) root.service.toggleSingleApp()
-      }
-    }
-
     // Portrait: one button instead of five, so the bar does not collide with
     // the centre clock. The popup carries the same actions.
     WidgetButton {
@@ -148,9 +131,9 @@ Panel {
       text: "\uF10A"          // fa-tablet
       active: root.opened || (root.service
         && (root.service.vkVisible || root.service.voiceInputOpen
-            || root.service.homeOpen || root.service.singleApp
+            || root.service.homeOpen
             || root.service.autoOrient || root.service.rotation !== "0"))
-      tooltipText: root.label("tablet.tip", "Tablet controls — home / keyboard / voice / rotation / single window")
+      tooltipText: root.label("tablet.tip", "Tablet controls — home / keyboard / voice / rotation")
       onPressed: function() {
         root.toggle()
       }
@@ -255,20 +238,6 @@ Panel {
 
       KeyboardModeChoices {
         tablet: root.service
-      }
-
-      Button {
-        width: parent.width
-        height: Style.space(44)
-        iconText: "\uF065"      // fa-expand
-        text: root.service && root.service.singleApp
-          ? root.label("single.row.on", "Single window (on)")
-          : root.label("single.row.off", "Single window")
-        active: root.service ? root.service.singleApp : false
-        onClicked: {
-          if (root.service) root.service.toggleSingleApp()
-          root.close()
-        }
       }
     }
   }

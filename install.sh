@@ -10,7 +10,7 @@
 # clone or the installed plugin directory:
 #
 #   1. helper scripts -> ~/.local/bin/tlit-vk, tlit-rotate, tlit-orient,
-#      tlit-state, tlit-single, tlit-kbdetect, tlit-install-wvkbd, tlit-vtext,
+#      tlit-state, tlit-kbdetect, tlit-install-wvkbd, tlit-vtext,
 #      tlit-mousehop, tlit-mousehop-toggle
 #      (the tlit- prefix keeps them apart from the full plugin's texp-* set)
 #   2. wvkbd-deskintl -> a user-local build with the ▼ collapse key
@@ -115,7 +115,7 @@ if [ "$VERIFY" -eq 1 ]; then
   log "Tablet Lite self-check (read-only)"
   fail=0
 
-  for s in tlit-vk tlit-vtext tlit-mousehop tlit-mousehop-toggle tlit-install-wvkbd tlit-rotate tlit-orient tlit-state tlit-single tlit-kbdetect; do
+  for s in tlit-vk tlit-vtext tlit-mousehop tlit-mousehop-toggle tlit-install-wvkbd tlit-rotate tlit-orient tlit-state tlit-kbdetect; do
     if [ -x "$BIN_DIR/$s" ]; then ok "helper $BIN_DIR/$s"; else bad "helper missing: $BIN_DIR/$s"; fail=1; fi
   done
 
@@ -133,10 +133,10 @@ if [ "$VERIFY" -eq 1 ]; then
   else
     bad "$LITE_PLUGIN_DIR/manifest.json has no 'menu' kind — the launcher gets no app library"; fail=1
   fi
-  if omarchy-shell maxt.tablet-lite getState 2>/dev/null | grep -q '"singleApp"'; then
-    ok "running shell serves the v2.2 state (singleApp)"
+  if omarchy-shell maxt.tablet-lite getState 2>/dev/null | grep -q '"tabletMode"'; then
+    ok "running shell serves the v2.3+ state (tabletMode)"
   else
-    warn "running shell does not report singleApp yet — omarchy restart shell"
+    warn "running shell does not report tabletMode yet — omarchy restart shell"
   fi
 
   vk_check="$("$BIN_DIR/tlit-install-wvkbd" --check 2>/dev/null)"
@@ -303,6 +303,21 @@ for src in "$REPO_ROOT"/scripts/tlit-*; do
   [ "$name" = "tlit-folio-touchpad" ] && continue
   run install -m 0755 "$src" "$BIN_DIR/$name"
 done
+
+# v2.4: the single-window layout is gone. Put back anything its journal still
+# holds (best effort; `off` is a no-op when there is nothing to restore) and
+# retire the helper — the loop above no longer ships it, so it would linger.
+if [ -x "$BIN_DIR/tlit-single" ]; then
+  run "$BIN_DIR/tlit-single" off >/dev/null 2>&1 || true
+  run rm -f "$BIN_DIR/tlit-single"
+  log "removed retired helper: $BIN_DIR/tlit-single"
+fi
+# Its journal and the persisted `single` key are dead weight now.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/tablet-lite"
+run rm -f "$STATE_DIR/single.json" "$STATE_DIR/single.lock"
+if [ -x "$BIN_DIR/tlit-state" ] && "$BIN_DIR/tlit-state" get single >/dev/null 2>&1; then
+  run "$BIN_DIR/tlit-state" unset single >/dev/null 2>&1 || true
+fi
 
 # ------------------------------------------------------------- data files
 # The installed tlit-install-wvkbd is in ~/.local/bin and cannot see the repo;

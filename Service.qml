@@ -40,12 +40,6 @@ import qs.Commons
 // and the "is it open" flag live here (this service is the single writer of
 // the preference file and the single reader of the shell's panel state).
 //
-// Single window (v2.2): `tlit-single` journals every window it maximizes on
-// the internal display and restores them when the layout is turned off. This
-// service only persists the toggle and forwards Hyprland's focus/move events
-// to it, debounced — the journal has to survive a shell restart, so it cannot
-// live in QML.
-//
 // Voice input and the keyboard are mutually exclusive: opening one closes the
 // other.
 //
@@ -65,14 +59,13 @@ import qs.Commons
 //   setAutoSwitch <on|off> | setTabletMode <tablet|laptop>
 //   homeToggle | homeShow | homeHide        (the touch launcher, Home.qml)
 //   favoriteToggle <desktop-id>            (add/remove a launcher favourite)
-//   singleAppToggle | singleAppOn | singleAppOff   (single-window layout)
 Item {
   id: root
 
   Component.onCompleted: console.log("tablet-lite Service LOADED v" + root.pluginVersion)
 
   property var shell: null
-  readonly property string pluginVersion: "2.3.0"
+  readonly property string pluginVersion: "2.4.0"
 
   // ---- labels -------------------------------------------------------------
   // The shell's language (~/.config/omarchy/language, which omarchy exposes as
@@ -128,13 +121,7 @@ Item {
     "home.fav.removed": "Removed from favourites",
     "home.empty.search": "No application matches that search",
     "home.empty.favorites": "No favourites yet — hold an app in All apps to add it",
-    "home.empty.apps": "No applications found",
-    "single.tip.on": "Single window is on — tap to bring the desktop back",
-    "single.tip.off": "Single window — maximize the focused app on this screen",
-    "single.row.on": "Single window (on)",
-    "single.row.off": "Single window",
-    "osd.single.on": "Single window: on",
-    "osd.single.off": "Single window: off"
+    "home.empty.apps": "No applications found"
   })
   readonly property var zhLabels: ({
     "vk.tip.up": "键盘已打开 — 点此收起 (Super+U)",
@@ -185,13 +172,7 @@ Item {
     "home.fav.removed": "已移出收藏",
     "home.empty.search": "没有匹配的应用",
     "home.empty.favorites": "还没有收藏 — 在「全部应用」里长按一个应用即可加入",
-    "home.empty.apps": "没有找到应用",
-    "single.tip.on": "单窗口已开启 — 点此恢复桌面布局",
-    "single.tip.off": "单窗口 — 把当前应用最大化到本屏",
-    "single.row.on": "单窗口（已开启）",
-    "single.row.off": "单窗口",
-    "osd.single.on": "单窗口：开启",
-    "osd.single.off": "单窗口：关闭"
+    "home.empty.apps": "没有找到应用"
   })
 
   function t(key) {
@@ -275,13 +256,6 @@ Item {
   property var favorites: []
   property bool homeOpen: false
 
-  // ---- Single window ----------------------------------------------------
-  // One app at a time on the internal display: the focused window is
-  // maximized and every window this touched is put back when the toggle goes
-  // off. `tlit-single` owns the journal and the Hyprland dispatches; this
-  // service only forwards compositor events to it, debounced.
-  property bool singleApp: false
-  property string singleQueued: ""
   // Our own in-flight flag: Process.running only turns true once the child has
   // started, so two taps in one turn would overwrite each other's command.
   property bool rotating: false
@@ -328,7 +302,6 @@ Item {
       root.autoOrient = values.auto === undefined ? true : values.auto === "on"
       root.autoSwitch = values.kbauto === undefined ? true : values.kbauto === "on"
       root.favorites = root.splitList(values.favorites)
-      root.singleApp = values.single === "on"
     }
     root.initRotation()
   }
@@ -353,7 +326,6 @@ Item {
     else if (key === "auto") root.autoOrient = (v === "on")
     else if (key === "kbauto") root.autoSwitch = (v === "on")
     else if (key === "favorites") root.favorites = root.splitList(v)
-    else if (key === "single") root.singleApp = (v === "on")
     root.pendingPrefs[key] = v
     root.flushPrefs()
   }
@@ -464,12 +436,6 @@ Item {
     }
   }
   BoundedProcess { id: osdCmd }
-
-  BoundedProcess {
-    id: singleCmd
-    deadlineMs: 8000
-    onStreamFinished: root.onSingleDone()
-  }
 
   // ---- rotation ----------------------------------------------------------
 
@@ -823,39 +789,6 @@ Item {
     return added
   }
 
-  // ---- single window -----------------------------------------------------
-
-  // `tlit-single` owns the journal and the Hyprland dispatches; this service
-  // only forwards compositor events to it (debounced) and persists the
-  // toggle, so a shell restart re-arms the layout it left behind.
-  function setSingleApp(enabled) {
-    var on = !!enabled
-    root.setPref("single", on ? "on" : "off")
-    root.runSingle(on ? "on" : "off")
-    // Glyphs rather than names: omarchy-osd renders an unknown name as text.
-    root.osd(on ? "\uF065" : "\uF066", root.t(on ? "osd.single.on" : "osd.single.off"))
-  }
-
-  function toggleSingleApp() {
-    root.setSingleApp(!root.singleApp)
-  }
-
-  function runSingle(action) {
-    // One pass at a time: a single focus change fires several Hyprland events,
-    // and two overlapping passes would journal a state they then raced on.
-    if (singleCmd.running) { root.singleQueued = action; return }
-    singleCmd.command = ["tlit-single", action]
-    singleCmd.running = true
-  }
-
-  function onSingleDone() {
-    if (root.singleQueued !== "") {
-      var next = root.singleQueued
-      root.singleQueued = ""
-      root.runSingle(next)
-    }
-  }
-
   // ---- state pollers -----------------------------------------------------
 
   function setVkVisible(vis) {
@@ -886,12 +819,6 @@ Item {
       return
     }
     if (/^monitor(added|removed|layout)/.test(line)) root.pollTransform()
-    // Single window: adopt whatever the compositor just focused or moved. The
-    // journal and the dispatches live in tlit-single; this only says “something
-    // changed”, and only while the layout is on.
-    if (/^(activewindow|activewindowv2|openwindow|closewindow|movewindow|fullscreen|workspace|focusedmon)>>/.test(line)) {
-      if (root.singleApp) singleDebounce.restart()
-    }
   }
 
   function pollLock() {
@@ -1053,16 +980,6 @@ Item {
     onTriggered: root.pollHome()
   }
 
-  // Hyprland fires several events for one focus change (openwindow +
-  // activewindow, or closewindow + activewindow). 180 ms collapses them into
-  // one reconcile pass without making a tap feel laggy.
-  Timer {
-    id: singleDebounce
-    interval: 180
-    repeat: false
-    onTriggered: if (root.singleApp) root.runSingle("reconcile")
-  }
-
   BoundedProcess {
     id: transformProbe
     command: ["hyprctl", "monitors", "-j"]
@@ -1147,9 +1064,6 @@ Item {
       // A session that is already locked raised the keyboard for the password
       // field; forcing it hidden here would fold it away under the lock.
       if (!root.locked) root.preStartVk()
-      // Re-arm the single-window layout the previous session left behind: the
-      // journal is session-scoped, so this starts a fresh one.
-      if (root.singleApp) root.runSingle("on")
       // The keyboard is ground truth for the mode: re-derive it once the
       // state file has certainly loaded (that load can land after the first
       // probe, and the presence itself may not change again).
@@ -1545,7 +1459,6 @@ Item {
         kbAttached: root.kbAttached,
         favorites: root.favorites,
         homeOpen: root.homeOpen,
-        singleApp: root.singleApp,
         locked: root.locked,
         lockVkShown: root.lockVkShown,
         hyprEventSocket: root.hyprEventSocket,
@@ -1647,21 +1560,6 @@ Item {
     function favoriteToggle(id: string): string {
       var added = root.toggleFavorite(String(id || ""))
       return added ? "added" : "removed"
-    }
-
-    function singleAppToggle(): string {
-      root.toggleSingleApp()
-      return root.singleApp ? "on" : "off"
-    }
-
-    function singleAppOn(): string {
-      root.setSingleApp(true)
-      return "on"
-    }
-
-    function singleAppOff(): string {
-      root.setSingleApp(false)
-      return "off"
     }
   }
 }
