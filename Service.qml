@@ -14,8 +14,9 @@ import qs.Commons
 //     and its lock stay Omarchy's business. This plugin adds nothing but the
 //     hold-to-talk button; the text is typed by the backend at the cursor.
 //   * the rotation OSD is `omarchy osd`, the keyboard theme comes from
-//     `omarchy theme color --all`, and the lock state is
-//     `omarchy-shell lock status`.
+//     `omarchy theme color --all`, the lock state is
+//     `omarchy-shell lock status`, and the launcher reads apps through
+//     `shell.appLibrary` (Home.qml — the plugin's `menu` entry point).
 // Removed on purpose (they were duplication): the voxtype state-file poller and
 // dictation-backend probe (Omarchy owns the backend, its lock and the typing).
 // The voice pad itself keeps its own keys — Delete / Clear / Enter, the caret
@@ -34,6 +35,17 @@ import qs.Commons
 // Visibility is read from `hyprctl layers` and from Hyprland's openlayer /
 // closelayer events, so the ▼ key is reflected immediately.
 //
+// Home launcher (v2.2): `Home.qml` is the plugin's `menu` entry point, so the
+// shell owns its surface and hands it `shell.appLibrary` — the favourites list
+// and the "is it open" flag live here (this service is the single writer of
+// the preference file and the single reader of the shell's panel state).
+//
+// Single window (v2.2): `tlit-single` journals every window it maximizes on
+// the internal display and restores them when the layout is turned off. This
+// service only persists the toggle and forwards Hyprland's focus/move events
+// to it, debounced — the journal has to survive a shell restart, so it cannot
+// live in QML.
+//
 // Voice input and the keyboard are mutually exclusive: opening one closes the
 // other.
 //
@@ -42,13 +54,16 @@ import qs.Commons
 //   keyboardToggle | keyboardShow | keyboardHide
 //   cliKeysToggle | clearNow
 //   rotationNext | rotationPrev | setRotation <auto|0|1|2|3> | autoRotateToggle
+//   homeToggle | homeShow | homeHide        (the touch launcher, Home.qml)
+//   favoriteToggle <desktop-id>            (add/remove a launcher favourite)
+//   singleAppToggle | singleAppOn | singleAppOff   (single-window layout)
 Item {
   id: root
 
   Component.onCompleted: console.log("tablet-lite Service LOADED v" + root.pluginVersion)
 
   property var shell: null
-  readonly property string pluginVersion: "2.1.0"
+  readonly property string pluginVersion: "2.2.0"
 
   // ---- labels -------------------------------------------------------------
   // The shell's language (~/.config/omarchy/language, which omarchy exposes as
@@ -80,7 +95,28 @@ Item {
     "action.delete": "Delete",
     "action.clear": "Clear",
     "action.enter": "Enter",
-    "cli.keys": "CLI keys"
+    "cli.keys": "CLI keys",
+    "home.tip": "Home — touch launcher (favourites + search)",
+    "home.row": "Home",
+    "home.header": "Home",
+    "home.title": "Home",
+    "home.title.apps": "Applications",
+    "home.search": "Search applications",
+    "home.favorites": "Favourites",
+    "home.apps": "All apps",
+    "home.hint": "Hold an app to edit favourites",
+    "home.close": "Close",
+    "home.fav.added": "Added to favourites",
+    "home.fav.removed": "Removed from favourites",
+    "home.empty.search": "No application matches that search",
+    "home.empty.favorites": "No favourites yet — hold an app in All apps to add it",
+    "home.empty.apps": "No applications found",
+    "single.tip.on": "Single window is on — tap to bring the desktop back",
+    "single.tip.off": "Single window — maximize the focused app on this screen",
+    "single.row.on": "Single window (on)",
+    "single.row.off": "Single window",
+    "osd.single.on": "Single window: on",
+    "osd.single.off": "Single window: off"
   })
   readonly property var zhLabels: ({
     "vk.tip.up": "键盘已打开 — 点此收起 (Super+U)",
@@ -107,7 +143,28 @@ Item {
     "action.delete": "删除",
     "action.clear": "清空",
     "action.enter": "回车",
-    "cli.keys": "CLI 按键"
+    "cli.keys": "CLI 按键",
+    "home.tip": "Home — 触摸启动器（收藏 + 搜索）",
+    "home.row": "主页",
+    "home.header": "主页",
+    "home.title": "主页",
+    "home.title.apps": "应用",
+    "home.search": "搜索应用",
+    "home.favorites": "收藏",
+    "home.apps": "全部应用",
+    "home.hint": "长按应用可编辑收藏",
+    "home.close": "关闭",
+    "home.fav.added": "已加入收藏",
+    "home.fav.removed": "已移出收藏",
+    "home.empty.search": "没有匹配的应用",
+    "home.empty.favorites": "还没有收藏 — 在「全部应用」里长按一个应用即可加入",
+    "home.empty.apps": "没有找到应用",
+    "single.tip.on": "单窗口已开启 — 点此恢复桌面布局",
+    "single.tip.off": "单窗口 — 把当前应用最大化到本屏",
+    "single.row.on": "单窗口（已开启）",
+    "single.row.off": "单窗口",
+    "osd.single.on": "单窗口：开启",
+    "osd.single.off": "单窗口：关闭"
   })
 
   function t(key) {
@@ -166,6 +223,24 @@ Item {
   property string orientation: "unknown"
   property string appliedFor: ""
   property bool pendingRelative: false
+
+  // ---- Home launcher (Home.qml) -----------------------------------------
+  // The launcher itself is the plugin's `menu` entry point, so the shell owns
+  // its surface and hands it the app library. All this service keeps is the
+  // favourite id list (persisted through tlit-state, so one writer) and
+  // whether the surface is open (polled from the shell's own panel state —
+  // the user can close Home from its own ✕ or with Escape, not only from the
+  // bar).
+  property var favorites: []
+  property bool homeOpen: false
+
+  // ---- Single window ----------------------------------------------------
+  // One app at a time on the internal display: the focused window is
+  // maximized and every window this touched is put back when the toggle goes
+  // off. `tlit-single` owns the journal and the Hyprland dispatches; this
+  // service only forwards compositor events to it, debounced.
+  property bool singleApp: false
+  property string singleQueued: ""
   // Our own in-flight flag: Process.running only turns true once the child has
   // started, so two taps in one turn would overwrite each other's command.
   property bool rotating: false
@@ -210,8 +285,23 @@ Item {
     if (!root.prefsDirty) {
       root.rotation = values.rotation || ""
       root.autoOrient = values.auto === undefined ? true : values.auto === "on"
+      root.favorites = root.splitList(values.favorites)
+      root.singleApp = values.single === "on"
     }
     root.initRotation()
+  }
+
+  // Comma-separated desktop ids; ids contain dots and dashes, never commas.
+  function splitList(raw) {
+    var text = String(raw || "")
+    if (!text.length) return []
+    var parts = text.split(",")
+    var out = []
+    for (var i = 0; i < parts.length; i++) {
+      var id = parts[i].trim()
+      if (id.length) out.push(id)
+    }
+    return out
   }
 
   function setPref(key, value) {
@@ -219,6 +309,8 @@ Item {
     root.prefsDirty = true
     if (key === "rotation") root.rotation = v
     else if (key === "auto") root.autoOrient = (v === "on")
+    else if (key === "favorites") root.favorites = root.splitList(v)
+    else if (key === "single") root.singleApp = (v === "on")
     root.pendingPrefs[key] = v
     root.flushPrefs()
   }
@@ -329,6 +421,12 @@ Item {
     }
   }
   BoundedProcess { id: osdCmd }
+
+  BoundedProcess {
+    id: singleCmd
+    deadlineMs: 8000
+    onStreamFinished: root.onSingleDone()
+  }
 
   // ---- rotation ----------------------------------------------------------
 
@@ -571,6 +669,89 @@ Item {
     mousehopCmd.running = true
   }
 
+  // ---- Home launcher -----------------------------------------------------
+
+  // Home is a `menu`-kind entry point of THIS plugin, so the shell's own panel
+  // machinery summons and hides it: there is no second surface to keep in
+  // sync, and `opened` stays the shell's state rather than a copy of it.
+  function homeToggle() {
+    if (!root.shell || typeof root.shell.toggle !== "function") return
+    root.shell.toggle("maxt.tablet-lite", "{}")
+    homeSettle.restart()
+  }
+
+  function homeShow() {
+    if (!root.shell || typeof root.shell.summon !== "function") return
+    root.shell.summon("maxt.tablet-lite", "{}")
+    homeSettle.restart()
+  }
+
+  function homeHide() {
+    if (!root.shell || typeof root.shell.hide !== "function") return
+    root.shell.hide("maxt.tablet-lite")
+    homeSettle.restart()
+  }
+
+  // Called by Home.qml on open/close so the bar highlight is instant. The
+  // poll below stays as the safety net: the launcher can also be closed from
+  // its own ✕ or with Escape without telling anyone.
+  function noteHomeOpen(open) {
+    root.homeOpen = !!open
+  }
+
+  function pollHome() {
+    if (!root.shell || typeof root.shell.isPluginOpen !== "function") return
+    root.homeOpen = root.shell.isPluginOpen("maxt.tablet-lite") === true
+  }
+
+  // Favourites are appended in the order they were added, and the launcher
+  // renders that order, so no separate sort key is needed. Returns true when
+  // the app was ADDED.
+  function toggleFavorite(id) {
+    var key = String(id || "")
+    if (!key) return false
+    var list = root.favorites.slice()
+    var at = list.indexOf(key)
+    var added = at === -1
+    if (added) list.push(key)
+    else list.splice(at, 1)
+    root.setPref("favorites", list.join(","))
+    return added
+  }
+
+  // ---- single window -----------------------------------------------------
+
+  // `tlit-single` owns the journal and the Hyprland dispatches; this service
+  // only forwards compositor events to it (debounced) and persists the
+  // toggle, so a shell restart re-arms the layout it left behind.
+  function setSingleApp(enabled) {
+    var on = !!enabled
+    root.setPref("single", on ? "on" : "off")
+    root.runSingle(on ? "on" : "off")
+    // Glyphs rather than names: omarchy-osd renders an unknown name as text.
+    root.osd(on ? "\uF065" : "\uF066", root.t(on ? "osd.single.on" : "osd.single.off"))
+  }
+
+  function toggleSingleApp() {
+    root.setSingleApp(!root.singleApp)
+  }
+
+  function runSingle(action) {
+    // One pass at a time: a single focus change fires several Hyprland events,
+    // and two overlapping passes would journal a state they then raced on.
+    if (singleCmd.running) { root.singleQueued = action; return }
+    singleCmd.command = ["tlit-single", action]
+    singleCmd.running = true
+  }
+
+  function onSingleDone() {
+    if (root.singleQueued !== "") {
+      var next = root.singleQueued
+      root.singleQueued = ""
+      root.runSingle(next)
+    }
+  }
+
   // ---- state pollers -----------------------------------------------------
 
   function setVkVisible(vis) {
@@ -601,6 +782,12 @@ Item {
       return
     }
     if (/^monitor(added|removed|layout)/.test(line)) root.pollTransform()
+    // Single window: adopt whatever the compositor just focused or moved. The
+    // journal and the dispatches live in tlit-single; this only says “something
+    // changed”, and only while the layout is on.
+    if (/^(activewindow|activewindowv2|openwindow|closewindow|movewindow|fullscreen|workspace|focusedmon)>>/.test(line)) {
+      if (root.singleApp) singleDebounce.restart()
+    }
   }
 
   function pollLock() {
@@ -700,6 +887,25 @@ Item {
     onTriggered: root.ensureOrientationWatch()
   }
 
+  // After a summon/hide round trip the shell's panel state is authoritative
+  // again; re-read it so the bar's highlight cannot lag a tap behind.
+  Timer {
+    id: homeSettle
+    interval: 150
+    repeat: false
+    onTriggered: root.pollHome()
+  }
+
+  // Hyprland fires several events for one focus change (openwindow +
+  // activewindow, or closewindow + activewindow). 180 ms collapses them into
+  // one reconcile pass without making a tap feel laggy.
+  Timer {
+    id: singleDebounce
+    interval: 180
+    repeat: false
+    onTriggered: if (root.singleApp) root.runSingle("reconcile")
+  }
+
   BoundedProcess {
     id: transformProbe
     command: ["hyprctl", "monitors", "-j"]
@@ -765,6 +971,7 @@ Item {
     onTriggered: {
       root.pollVk()
       root.pollTransform()
+      root.pollHome()
     }
   }
 
@@ -781,6 +988,9 @@ Item {
       // A session that is already locked raised the keyboard for the password
       // field; forcing it hidden here would fold it away under the lock.
       if (!root.locked) root.preStartVk()
+      // Re-arm the single-window layout the previous session left behind: the
+      // journal is session-scoped, so this starts a fresh one.
+      if (root.singleApp) root.runSingle("on")
     }
   }
 
@@ -1167,6 +1377,9 @@ Item {
         portrait: root.portrait,
         autoOrient: root.autoOrient,
         orientation: root.orientation,
+        favorites: root.favorites,
+        homeOpen: root.homeOpen,
+        singleApp: root.singleApp,
         locked: root.locked,
         lockVkShown: root.lockVkShown,
         hyprEventSocket: root.hyprEventSocket,
@@ -1234,6 +1447,41 @@ Item {
     function autoRotateToggle(): string {
       root.toggleAutoRotate()
       return root.autoOrient ? "on" : "off"
+    }
+
+    function homeToggle(): string {
+      root.homeToggle()
+      return "ok"
+    }
+
+    function homeShow(): string {
+      root.homeShow()
+      return "ok"
+    }
+
+    function homeHide(): string {
+      root.homeHide()
+      return "ok"
+    }
+
+    function favoriteToggle(id: string): string {
+      var added = root.toggleFavorite(String(id || ""))
+      return added ? "added" : "removed"
+    }
+
+    function singleAppToggle(): string {
+      root.toggleSingleApp()
+      return root.singleApp ? "on" : "off"
+    }
+
+    function singleAppOn(): string {
+      root.setSingleApp(true)
+      return "on"
+    }
+
+    function singleAppOff(): string {
+      root.setSingleApp(false)
+      return "off"
     }
   }
 }

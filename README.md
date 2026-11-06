@@ -1,15 +1,37 @@
 # Omarchy Tablet Lite
 
-**The tablet core, reduced to the three things a touch screen needs and
-Omarchy does not already do: an on-screen keyboard, a touch trigger for
-Omarchy's own dictation, and screen rotation.** A lite sibling of
+**The tablet core, reduced to what a touch screen needs and Omarchy does not
+already do: a Home launcher, an on-screen keyboard, a touch trigger for
+Omarchy's own dictation, screen rotation, and a single-window layout.** A lite
+sibling of
 [omarchy-tablet-experience](https://github.com/gmaxxxie/omarchy-tablet-experience),
 for a 2-in-1 where the rest (laptop/tablet mode switching, handwriting, window
-management, bar decluttering) is noise.
+close/move, bar decluttering) is noise.
 
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
 ## What it does
+
+- **Home launcher** — the bar **⌂** button opens a full-screen touch launcher:
+  a **favourites** grid and an **all-apps** grid with a search field. Tap a tile
+  to launch and close; **long-press** a tile to add or drop a favourite. The app
+  list, its sort order, the icons (including apps installed after the shell
+  started), the terminal routing and the launch feedback are Omarchy's own —
+  `Home.qml` is the plugin's `menu` entry point, so the shell hands it
+  `appLibrary` rather than this plugin re-reading `.desktop` files. Tapping the
+  search field raises the on-screen keyboard, and closing Home folds it back
+  down if Home raised it. Favourites live in `tlit-state` and survive restarts.
+
+- **Single window** — the bar **⛶** button turns the tablet into one app at a
+  time: the focused window is maximized on the internal display (Hyprland's
+  internal maximized state, so the bar stays reachable), and following a new
+  focus maximizes that one instead. Tapping it again puts **every** window this
+  touched back exactly where it was. `tlit-single` writes the record *before*
+  it changes a window and keeps it in a session-scoped journal, so a crashed or
+  reloaded shell never strands a maximized window with nothing to restore.
+  External displays, floating dialogs, pinned/grouped windows and special
+  workspaces are never touched, and an application's own fullscreen request is
+  respected.
 
 - **Virtual keyboard** — `wvkbd-deskintl`, a wlroots-native keyboard with
   **Ctrl / Super / Alt / Shift / AltGr**, **F1–F12**, a **number row** (Chinese
@@ -57,10 +79,10 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
   put back down on unlock. The keyboard is pre-started hidden at shell start
   so raising it under the lock never has to connect a new Wayland client.
 
-- **Portrait-folded bar controls** — at 90°/270° the three touch icons
-  (keyboard / voice / rotate) collapse into **one tablet button** whose popup
-  carries the same actions at touch size; landscape keeps the direct one-tap
-  icons. This stops the icons colliding with the
+- **Portrait-folded bar controls** — at 90°/270° the touch icons
+  (home / keyboard / voice / rotate / single window) collapse into **one tablet
+  button** whose popup carries the same actions at touch size; landscape keeps
+  the direct one-tap icons. This stops the icons colliding with the
   clock on the narrower portrait bar.
 
 - **Mousehop KVM switch** (its own bar widget, `maxt.mousehop` — installed
@@ -84,9 +106,11 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
   repairs itself. Manual: `sudo tlit-folio-touchpad`.
 
 Deliberately absent: laptop/tablet state machine, keyboard-auto-switch,
-handwriting, window management, bar decluttering, multi-touch gestures (the
-touch-swipe keyboard daemon is gone — the keyboard's ▼ key, `SUPER+U` and the
-bar button cover it), SDDM greeter changes (the lock screen is supported).
+handwriting, window management (close / move-to-workspace — the single-window
+layout here only maximizes and restores), bar decluttering, multi-touch
+gestures (the touch-swipe keyboard daemon is gone — the keyboard's ▼ key,
+`SUPER+U` and the bar button cover it), SDDM greeter changes (the lock screen
+is supported).
 
 Removed in 2.0.0 because it duplicated something that already existed here:
 the dictation backend/state plumbing (Omarchy owns `omarchy dictation`, its
@@ -145,12 +169,15 @@ that and the `wtype` install need sudo. Every modified file gets a
 
 | Action | Input |
 |---|---|
+| Home launcher | bar **⌂** · `omarchy-shell maxt.tablet-lite homeToggle` · `omarchy-shell shell toggle maxt.tablet-lite` |
+| Add / drop a favourite | long-press a tile (in **Favourites** or **All apps**) |
+| Single window on/off | bar **⛶** · portrait popup row · `omarchy-shell maxt.tablet-lite singleAppToggle` |
 | Toggle virtual keyboard | `SUPER+U` · bar **⌨** · `omarchy-shell maxt.tablet-lite keyboardToggle` |
 | Fold the keyboard away | its **▼** key |
 | Rotation | bar **⟳** → picker (Auto / 0° / 90° / 180° / 270°) · `SUPER+SHIFT+R` steps · `omarchy-shell maxt.tablet-lite rotationNext` |
 | Sensor auto-rotate (default) | the picker's **Auto** row · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
 | Set an exact angle | the picker's angle row · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
-| Portrait bar | the three icons fold into one **tablet** button → popup with keyboard / voice / rotation |
+| Portrait bar | the icons fold into one **tablet** button → popup with home / keyboard / voice / rotation / single window |
 | Lock screen keyboard | raises automatically on lock; floating **⌨** button right of the password field; **▼** folds it |
 | Open/close voice input | bar **🎤** · `omarchy-shell maxt.tablet-lite voiceInputToggle` |
 | Dictate | press & hold the big mic, release to transcribe |
@@ -162,18 +189,24 @@ that and the `wtype` install need sudo. Every modified file gets a
 
 IPC: `getState` · `voiceInputToggle|Show|Hide` · `keyboardToggle|Show|Hide` ·
 `cliKeysToggle` · `clearNow` · `rotationNext|rotationPrev` ·
-`setRotation <auto|0|1|2|3>` · `autoRotateToggle`
+`setRotation <auto|0|1|2|3>` · `autoRotateToggle` ·
+`homeToggle|Show|Hide` · `singleAppToggle|On|Off`
 (`omarchy-shell maxt.tablet-lite <method>`).
+
+`tlit-single on|off|toggle|reconcile|status` is also directly callable
+(`--dry-run`, `--verbose`), and `status` prints the journal as JSON.
 
 ## Files
 
 ```
-Service.qml             QML service: voice pad (mic + caret/CLI keys), VK state, rotation
-BarWidget.qml           bar buttons: ⌨ keyboard + 🎤 voice + ⟳ rotation
+Service.qml             QML service: voice pad (mic + caret/CLI keys), VK state, rotation, favourites, single-window state
+Home.qml                the launcher (plugin `menu` entry point): favourites + search + app grid
+BarWidget.qml           bar buttons: ⌂ home + ⌨ keyboard + 🎤 voice + ⟳ rotation + ⛶ single window
+scripts/tlit-single     single-window layout: journal + maximize + exact restore
 scripts/tlit-vk         keyboard toggle/show/hide (wvkbd only)
 scripts/tlit-install-wvkbd  user-local wvkbd-deskintl build (pinned v0.21 + SHA-256)
 scripts/tlit-rotate     rotate display + touch matrix, preserve scale
-scripts/tlit-state      rotation + auto preference file (survives restarts)
+scripts/tlit-state      rotation + auto + favourites + single-window preferences (survive restarts)
 scripts/tlit-orient     IIO accelerometer posture probe (auto-rotate)
 scripts/tlit-vtext      voxtype post-processing (technical-term table)
 scripts/tlit-mousehop   hand a software-KVM input capture back before typing

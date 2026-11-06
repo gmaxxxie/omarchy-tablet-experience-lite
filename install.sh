@@ -10,7 +10,7 @@
 # clone or the installed plugin directory:
 #
 #   1. helper scripts -> ~/.local/bin/tlit-vk, tlit-rotate, tlit-orient,
-#      tlit-state, tlit-install-wvkbd, tlit-vtext, tlit-mousehop,
+#      tlit-state, tlit-single, tlit-install-wvkbd, tlit-vtext, tlit-mousehop,
 #      tlit-mousehop-toggle
 #      (the tlit- prefix keeps them apart from the full plugin's texp-* set)
 #   2. wvkbd-deskintl -> a user-local build with the ▼ collapse key
@@ -115,9 +115,29 @@ if [ "$VERIFY" -eq 1 ]; then
   log "Tablet Lite self-check (read-only)"
   fail=0
 
-  for s in tlit-vk tlit-vtext tlit-mousehop tlit-mousehop-toggle tlit-install-wvkbd tlit-rotate tlit-orient tlit-state; do
+  for s in tlit-vk tlit-vtext tlit-mousehop tlit-mousehop-toggle tlit-install-wvkbd tlit-rotate tlit-orient tlit-state tlit-single; do
     if [ -x "$BIN_DIR/$s" ]; then ok "helper $BIN_DIR/$s"; else bad "helper missing: $BIN_DIR/$s"; fail=1; fi
   done
+
+  # v2.2: the Home launcher is a `menu` entry point, so a stale plugin folder
+  # without Home.qml (or without that kind in manifest.json) would silently
+  # lose the launcher — the shell just never loads it.
+  LITE_PLUGIN_DIR="$PLUGIN_DIR/maxt.tablet-lite"
+  if [ -f "$LITE_PLUGIN_DIR/Home.qml" ]; then
+    ok "launcher $LITE_PLUGIN_DIR/Home.qml"
+  else
+    bad "Home.qml missing from $LITE_PLUGIN_DIR — reinstall/update the plugin"; fail=1
+  fi
+  if jq -e '.kinds | index("menu")' "$LITE_PLUGIN_DIR/manifest.json" >/dev/null 2>&1; then
+    ok "manifest declares the menu kind (app library access)"
+  else
+    bad "$LITE_PLUGIN_DIR/manifest.json has no 'menu' kind — the launcher gets no app library"; fail=1
+  fi
+  if omarchy-shell maxt.tablet-lite getState 2>/dev/null | grep -q '"singleApp"'; then
+    ok "running shell serves the v2.2 state (singleApp)"
+  else
+    warn "running shell does not report singleApp yet — omarchy restart shell"
+  fi
 
   vk_check="$("$BIN_DIR/tlit-install-wvkbd" --check 2>/dev/null)"
   if [ -n "$vk_check" ]; then

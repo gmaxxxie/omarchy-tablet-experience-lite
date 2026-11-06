@@ -11,7 +11,9 @@
 #   tlit-state set KEY VALUE   write one key (VALUE may be empty)
 #   tlit-state unset KEY       drop one key
 #
-# Known keys: rotation ("0".."3", empty = never chosen) and auto ("on"/"off").
+# Known keys: rotation ("0".."3", empty = never chosen), auto ("on"/"off"),
+# favorites (comma-separated desktop ids, launcher order) and single ("on"/"off",
+# the single-window layout).
 # File: $XDG_STATE_HOME/tablet-lite/state (default ~/.local/state/tablet-lite).
 set -euo pipefail
 
