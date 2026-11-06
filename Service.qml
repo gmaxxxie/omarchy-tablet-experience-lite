@@ -49,11 +49,20 @@ import qs.Commons
 // Voice input and the keyboard are mutually exclusive: opening one closes the
 // other.
 //
+// Tablet mode (v2.3): the folio keyboard's presence IS the mode. Detached →
+// tablet (the ⌨ / 🎤 bar buttons are shown and sensor-following rotation
+// applies); attached → laptop (those buttons are hidden, an open keyboard or
+// voice overlay is folded away, and the sensor reader stops — the rotation
+// preference is kept, so detaching again resumes it). Detection is
+// `tlit-kbdetect` re-read on a udev USB event plus a slow safety poll, and the
+// popups show the presence with the auto-switch toggle.
+//
 // IPC (omarchy-shell maxt.tablet-lite <method>):
 //   getState | voiceInputToggle | voiceInputShow | voiceInputHide
 //   keyboardToggle | keyboardShow | keyboardHide
 //   cliKeysToggle | clearNow
 //   rotationNext | rotationPrev | setRotation <auto|0|1|2|3> | autoRotateToggle
+//   setAutoSwitch <on|off> | setTabletMode <tablet|laptop>
 //   homeToggle | homeShow | homeHide        (the touch launcher, Home.qml)
 //   favoriteToggle <desktop-id>            (add/remove a launcher favourite)
 //   singleAppToggle | singleAppOn | singleAppOff   (single-window layout)
@@ -63,7 +72,7 @@ Item {
   Component.onCompleted: console.log("tablet-lite Service LOADED v" + root.pluginVersion)
 
   property var shell: null
-  readonly property string pluginVersion: "2.2.0"
+  readonly property string pluginVersion: "2.3.0"
 
   // ---- labels -------------------------------------------------------------
   // The shell's language (~/.config/omarchy/language, which omarchy exposes as
@@ -79,6 +88,15 @@ Item {
     "rotate.tip.angle": "Rotation: %1 — tap to choose",
     "tablet.tip": "Tablet controls — keyboard / voice / rotation",
     "tablet.header": "Tablet",
+    "kb.header": "Keyboard",
+    "kb.attached": "connected",
+    "kb.detached": "detached",
+    "kb.auto.on": "Auto switch mode · On",
+    "kb.auto.off": "Auto switch mode · Off",
+    "kb.auto.tip": "Attach → laptop, detach → tablet",
+    "mode.on": "Tablet mode · On",
+    "mode.off": "Tablet mode · Off",
+    "mode.tip": "Touch-only inputs + sensor rotation",
     "popup.keyboard": "Keyboard",
     "popup.keyboard.up": "Keyboard (up)",
     "popup.voice": "Voice input",
@@ -127,6 +145,15 @@ Item {
     "rotate.tip.angle": "旋转：%1 — 点此选择",
     "tablet.tip": "平板控制 — 键盘 / 语音 / 旋转",
     "tablet.header": "平板",
+    "kb.header": "键盘",
+    "kb.attached": "已连接",
+    "kb.detached": "已拆下",
+    "kb.auto.on": "自动切换模式 · 开",
+    "kb.auto.off": "自动切换模式 · 关",
+    "kb.auto.tip": "接上 → 笔记本，拆下 → 平板",
+    "mode.on": "平板模式 · 开",
+    "mode.off": "平板模式 · 关",
+    "mode.tip": "触摸输入 + 传感器旋转",
     "popup.keyboard": "屏幕键盘",
     "popup.keyboard.up": "屏幕键盘（已打开）",
     "popup.voice": "语音输入",
@@ -224,6 +251,20 @@ Item {
   property string appliedFor: ""
   property bool pendingRelative: false
 
+  // ---- keyboard-driven tablet mode (v2.3) -------------------------------
+  // `autoSwitch` lets the mode follow the hardware; with it off the current
+  // mode is frozen (the popups still offer a manual toggle) and attach/detach
+  // is ignored until it is switched back on. The preference is persisted as
+  // `kbauto` through tlit-state.
+  property bool tabletMode: true
+  property bool autoSwitch: true
+  property bool kbAttached: true
+  property bool kbKnown: false
+  property bool kbWasAttached: true
+  // One startup probe derives the mode from the hardware even when automatic
+  // switching is turned off (the mode is otherwise a per-session freeze).
+  property bool kbForceOnce: false
+
   // ---- Home launcher (Home.qml) -----------------------------------------
   // The launcher itself is the plugin's `menu` entry point, so the shell owns
   // its surface and hands it the app library. All this service keeps is the
@@ -285,6 +326,7 @@ Item {
     if (!root.prefsDirty) {
       root.rotation = values.rotation || ""
       root.autoOrient = values.auto === undefined ? true : values.auto === "on"
+      root.autoSwitch = values.kbauto === undefined ? true : values.kbauto === "on"
       root.favorites = root.splitList(values.favorites)
       root.singleApp = values.single === "on"
     }
@@ -309,6 +351,7 @@ Item {
     root.prefsDirty = true
     if (key === "rotation") root.rotation = v
     else if (key === "auto") root.autoOrient = (v === "on")
+    else if (key === "kbauto") root.autoSwitch = (v === "on")
     else if (key === "favorites") root.favorites = root.splitList(v)
     else if (key === "single") root.singleApp = (v === "on")
     root.pendingPrefs[key] = v
@@ -513,7 +556,7 @@ Item {
   }
 
   function applyOrientation() {
-    if (!root.autoOrient) return
+    if (!root.autoOrient || !root.tabletMode) return
     if (root.orientation === "unknown") return
     if (root.appliedFor === root.orientation) return
     if (root.applyRotation(root.rotationTransform(root.orientation), true))
@@ -525,7 +568,7 @@ Item {
   // process spawn every 1.5 s with a reader that costs well under 1% of a
   // core, and turns the posture into an event instead of a poll.
   function ensureOrientationWatch() {
-    if (!root.autoOrient) {
+    if (!root.autoOrient || !root.tabletMode) {
       if (orientationWatch.running) orientationWatch.running = false
       return
     }
@@ -541,6 +584,67 @@ Item {
     if (root.autoOrient) { root.ensureOrientationWatch(); return }
     if (root.rotation) root.applyRotation(root.rotation, true)
     else if (!transformProbe.running) transformProbe.running = true
+  }
+
+  // ---- keyboard-driven tablet mode --------------------------------------
+
+  function pollKeyboard() {
+    if (!kbProbe.running) kbProbe.running = true
+  }
+
+  function onKeyboardResult(attached) {
+    root.kbAttached = attached
+    var force = root.kbForceOnce
+    root.kbForceOnce = false
+    var changed = !root.kbKnown || root.kbWasAttached !== attached
+    root.kbWasAttached = attached
+    root.kbKnown = true
+    if ((!changed && !force) || (!root.autoSwitch && !force)) return
+    root.setTabletMode(!attached)
+  }
+
+  function deriveKeyboardMode() {
+    root.kbForceOnce = true
+    root.pollKeyboard()
+  }
+
+  // Switching to laptop folds the touch-only inputs away and stops sensor
+  // following; the rotation preference itself is untouched, so detaching
+  // again resumes it (auto mode re-applies the current posture on re-entry).
+  function setTabletMode(on) {
+    on = !!on
+    if (on === root.tabletMode) return
+    root.tabletMode = on
+    if (!on) {
+      if (root.voiceInputOpen) root.hideVoiceInput()
+      if (root.lockVkShown) root.lockVkShown = false
+      root.hideVk()
+    } else {
+      root.appliedFor = ""
+    }
+    root.ensureOrientationWatch()
+  }
+
+  function setAutoSwitchMode(on) {
+    root.setPref("kbauto", on ? "on" : "off")
+    root.autoSwitch = !!on
+    root.ensureKbWatch()
+    if (root.autoSwitch) {
+      // Flipping it back on must not wait for the next physical event.
+      root.kbKnown = false
+      root.pollKeyboard()
+    }
+  }
+
+  // One udev reader for USB add/remove; `tlit-kbdetect` re-reads sysfs after
+  // it. Two probes (120 ms + 550 ms) cover slow enumeration, and the 5 s slow
+  // poll is the safety net for a missed event (suspend/resume).
+  function ensureKbWatch() {
+    if (!root.autoSwitch) {
+      if (kbWatch.running) kbWatch.running = false
+      return
+    }
+    if (!kbWatchRetry.running && !kbWatch.running) kbWatch.running = true
   }
 
   // ---- voice input -------------------------------------------------------
@@ -860,6 +964,59 @@ Item {
     }
   }
 
+  BoundedProcess {
+    id: kbProbe
+    command: ["tlit-kbdetect"]
+    onStreamFinished: root.onKeyboardResult(String(output).trim() === "attached")
+  }
+
+  Timer {
+    id: kbEventDelay
+    interval: 120
+    repeat: false
+    onTriggered: {
+      root.pollKeyboard()
+      kbEventConfirm.restart()
+    }
+  }
+
+  Timer {
+    id: kbEventConfirm
+    interval: 550
+    repeat: false
+    onTriggered: root.pollKeyboard()
+  }
+
+  Process {
+    id: kbWatch
+    // stdbuf keeps the pipe line-buffered so an event cannot sit in udevadm's
+    // stdio buffer until the next one arrives.
+    command: ["stdbuf", "-oL", "udevadm", "monitor", "--udev", "--subsystem-match=usb"]
+    running: false
+    stdout: SplitParser {
+      onRead: function(line) { kbEventDelay.restart() }
+    }
+    onExited: if (root.autoSwitch) kbWatchRetry.start()
+  }
+
+  Timer {
+    id: kbWatchRetry
+    interval: 5000
+    repeat: false
+    onTriggered: root.ensureKbWatch()
+  }
+
+  Timer {
+    id: kbSettle
+    interval: 400
+    running: true
+    repeat: false
+    onTriggered: {
+      root.ensureKbWatch()
+      root.deriveKeyboardMode()
+    }
+  }
+
   // Auto-rotate sensor reader: one long-lived process, labels on change only.
   Process {
     id: orientationWatch
@@ -969,6 +1126,8 @@ Item {
     repeat: true
     triggeredOnStart: true
     onTriggered: {
+      root.ensureKbWatch()
+      root.pollKeyboard()
       root.pollVk()
       root.pollTransform()
       root.pollHome()
@@ -991,6 +1150,10 @@ Item {
       // Re-arm the single-window layout the previous session left behind: the
       // journal is session-scoped, so this starts a fresh one.
       if (root.singleApp) root.runSingle("on")
+      // The keyboard is ground truth for the mode: re-derive it once the
+      // state file has certainly loaded (that load can land after the first
+      // probe, and the presence itself may not change again).
+      root.deriveKeyboardMode()
     }
   }
 
@@ -1377,6 +1540,9 @@ Item {
         portrait: root.portrait,
         autoOrient: root.autoOrient,
         orientation: root.orientation,
+        tabletMode: root.tabletMode,
+        autoSwitch: root.autoSwitch,
+        kbAttached: root.kbAttached,
         favorites: root.favorites,
         homeOpen: root.homeOpen,
         singleApp: root.singleApp,
@@ -1447,6 +1613,20 @@ Item {
     function autoRotateToggle(): string {
       root.toggleAutoRotate()
       return root.autoOrient ? "on" : "off"
+    }
+
+    // v2.3: the keyboard-driven tablet mode, scriptable.
+    function setAutoSwitch(value: string): string {
+      var v = String(value || "").toLowerCase()
+      var on = v === "on" || v === "true" || v === "1" || v === "yes"
+      root.setAutoSwitchMode(on)
+      return root.autoSwitch ? "on" : "off"
+    }
+
+    function setTabletMode(value: string): string {
+      var v = String(value || "").toLowerCase()
+      root.setTabletMode(v === "tablet" || v === "on" || v === "true" || v === "1")
+      return root.tabletMode ? "tablet" : "laptop"
     }
 
     function homeToggle(): string {

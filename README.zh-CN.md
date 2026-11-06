@@ -3,8 +3,9 @@
 **平板上的核心功能：Home 触摸启动器、虚拟键盘、Omarchy 听写的触屏入口、
 屏幕旋转、单窗口布局 —— 其余一概不要。**它是
 [omarchy-tablet-experience](https://github.com/gmaxxxie/omarchy-tablet-experience)
-的轻量分支，适合只想要这几件事的 2-in-1：笔记本/平板模式切换、手写、窗口
-关闭/移工作区、状态栏精简这些都不装。
+的轻量分支，适合只想要这几件事的 2-in-1：完整的状态机、手写、窗口关闭/移
+工作区、状态栏精简这些都不装。和完整版不同，这里没有单独的「模式」要管理：
+键盘在不在，就是模式（v2.3）。
 
 英文版：[README.md](README.md)
 
@@ -32,6 +33,15 @@
   构建缺失时 helper 会直接报错，不再悄悄换成按键不同的另一种键盘。状态栏的
   键盘高亮跟着 Hyprland 的 `openlayer` / `closelayer` 事件走，用 **▼** 键收起
   键盘后立即同步。
+- **键盘驱动的平板模式（v2.3）** —— 插拔 folio 键盘，界面跟着走：**拆下 →
+  平板**（显示状态栏的 ⌨ / 🎤 按钮，传感器跟随旋转生效），**接上 → 笔记本**
+  （隐藏这两个按钮，已打开的键盘 / 语音浮层自动收起，传感器读取停止；旋转
+  偏好保留，下次拆下自动恢复）。信号是 `tlit-kbdetect` 在 udev USB 事件后重读
+  sysfs（两次探测 + 5 秒兜底轮询），所以拆下大约 0.1 秒就切好。除 X12 的 USB ID
+  外，非虚拟、带字母键能力的输入设备也算（外接 USB / 蓝牙键盘；常驻的 i8042 和
+  ydotool 虚拟设备已排除；设 `OMARCHY_KB_VENDOR` / `OMARCHY_KB_PRODUCT` 可强制
+  只认 ID）。两个弹层都会显示检测到的键盘状态，并提供**自动切换**和手动
+  **平板模式**开关，可以冻结自动行为、手动切换。
 - **语音输入** —— 状态栏 **🎤** 按钮打开底部的按住说话浮层。按住 →
   `omarchy dictation start`，松开 → `omarchy dictation stop`。这就是 Omarchy
   自己的听写命令（`ALT+SPACE` / `Alt_R` / `F9` 走的是同一套）：后端选谁
@@ -80,9 +90,10 @@
   就做这件事，一条 udev 规则加一个 oneshot 服务会让它在键盘出现两秒后自动跑，
   拆装键盘自己就好了。手动：`sudo tlit-folio-touchpad`。
 
-有意去掉：笔记本/平板状态机、键盘自动切换、手写、窗口管理、状态栏精简、
-多点触控手势（底部上滑调键盘的守护进程已删——▼ 键、`SUPER+U` 和状态栏
-按钮已经够用）、SDDM 登录界面改动（锁屏已支持）。
+有意去掉：完整的状态机（进模式时的旋转预设、接键盘时重置屏幕、状态栏精简）、
+手写、窗口管理、多点触控手势（底部上滑调键盘的守护进程已删——▼ 键、`SUPER+U`
+和状态栏按钮已经够用）、SDDM 登录界面改动（锁屏已支持）。v2.3 的键盘模式只做
+「有物理键盘时触屏用不上的东西」：屏幕键盘/语音入口和传感器旋转。
 
 2.0.0 删掉的是「这里本来就有」的重复：听写后端探测和 state 轮询
 （`omarchy dictation` 已经有）。语音浮层自己的按键保留 —— 键盘上确实有
@@ -147,6 +158,7 @@ udev 规则；`--no-system` 可跳过）之外，所有写入都在 `$HOME` 内�
 | 传感器自动旋转（默认） | 面板里的**自动** · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
 | 指定角度 | 面板里的角度行 · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
 | 竖屏状态栏 | 图标折叠成一个**平板按钮** → 弹窗里选 主页 / 键盘 / 语音 / 旋转 / 单窗口 |
+| 键盘模式 | 自动：拆下 → 平板，接上 → 笔记本。弹层里显示检测到的键盘，并可开关**自动切换** / **平板模式**；`omarchy-shell maxt.tablet-lite setAutoSwitch off` |
 | 锁屏键盘 | 锁屏自动升起；密码框右侧浮动 **⌨** 按钮可重调；**▼** 收起 |
 | 开/关语音浮层 | 状态栏 **🎤** · `omarchy-shell maxt.tablet-lite voiceInputToggle` |
 | 说话输入 | 按住大麦克风，松开转写 |
@@ -157,7 +169,8 @@ udev 规则；`--no-system` 可跳过）之外，所有写入都在 `$HOME` 内�
 | 拆装键盘后触控板失灵 | 自动（udev 规则 → `tlit-folio-touchpad`）· 手动：`sudo tlit-folio-touchpad` |
 
 IPC：`getState` · `voiceInputToggle|Show|Hide` ·
-`keyboardToggle|Show|Hide` · `cliKeysToggle` · `clearNow` ·
+`keyboardToggle|Show|Hide` · `setAutoSwitch <on|off>` ·
+`setTabletMode <tablet|laptop>` · `cliKeysToggle` · `clearNow` ·
 `rotationNext|rotationPrev` · `setRotation <auto|0|1|2|3>` · `autoRotateToggle` ·
 `homeToggle|Show|Hide` · `singleAppToggle|On|Off`
 （`omarchy-shell maxt.tablet-lite <method>`）。

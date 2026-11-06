@@ -7,9 +7,9 @@ crossed over to the peer machine (here: the Mac on the left edge) mousehop
 holds an InputCapture (EIS/libei) session, and Hyprland forwards EVERY key
 event to the peer and drops it locally — `CInputManager::onKeyboardKey()`
 only delivers the key when `!PROTO::inputCapture->isCaptured()`, and the same
-gate sits in front of every keybind. Voice input (voxtype -> wtype), the
-on-screen keyboard and handwriting all type through that path, so on the
-tablet they silently do nothing and the text shows up on the Mac instead.
+gate sits in front of every keybind. Voice input (voxtype -> wtype) and the
+on-screen keyboard type through that path, so on the tablet they silently do
+nothing and the text shows up on the Mac instead.
 Touch still works (pointer/touch events are not captured), which is why the
 mic button lights up and only the dictation disappears.
 
@@ -38,9 +38,9 @@ Usage:
   tlit-mousehop release -v     # say what happened
   TEXP_MOUSEHOP_SETTLE_MS=0 tlit-mousehop release   # no settle wait (tests)
 
-`run` exists for callers that must not block: texp-ink (GTK) spawns
+`run` exists for callers that must not block: a GUI helper spawns
 `tlit-mousehop run -- wtype ...` and forgets about it — the release happens in
-that child, the typing starts after it landed, and the panel never freezes on
+that child, the typing starts after it landed, and the caller never freezes on
 a synchronous release.
 
 Environment:
@@ -144,7 +144,7 @@ def release(verbose):
 
 
 def run_command(argv, verbose):
-    """Release the capture, then become CMD (used by texp-ink)."""
+    """Release the capture, then become CMD (for non-blocking callers)."""
     if not argv:
         sys.stderr.write("tlit-mousehop: run needs a command\n")
         return 2

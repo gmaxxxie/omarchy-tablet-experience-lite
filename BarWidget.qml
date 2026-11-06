@@ -30,6 +30,11 @@ Panel {
   // folded even when the display was rotated outside the plugin.
   readonly property bool portrait: root.service ? root.service.portrait : false
 
+  // v2.3: the folio keyboard's presence is the tablet mode. In laptop mode the
+  // touch-only entry points (keyboard, voice) are hidden — a real keyboard is
+  // attached — while Home / rotation / single-window stay available.
+  readonly property bool tabletMode: root.service ? root.service.tabletMode : true
+
   implicitWidth: row.implicitWidth
   implicitHeight: row.implicitHeight
 
@@ -77,7 +82,7 @@ Panel {
     WidgetButton {
       id: keyboardButton
       bar: root.bar
-      visible: !root.portrait
+      visible: !root.portrait && root.tabletMode
       text: "\uF11C"          // fa-keyboard
       active: root.service ? root.service.vkVisible : false
       tooltipText: root.service && root.service.vkVisible
@@ -93,7 +98,7 @@ Panel {
     WidgetButton {
       id: voiceButton
       bar: root.bar
-      visible: !root.portrait
+      visible: !root.portrait && root.tabletMode
       text: "\uF130"          // fa-microphone
       active: root.service ? root.service.voiceInputOpen : false
       tooltipText: root.service && root.service.voiceInputOpen
@@ -173,6 +178,10 @@ Panel {
         tablet: root.service
         onPicked: root.close()
       }
+
+      KeyboardModeChoices {
+        tablet: root.service
+      }
     }
   }
 
@@ -212,6 +221,7 @@ Panel {
       Button {
         width: parent.width
         height: Style.space(44)
+        visible: root.tabletMode
         iconText: "\uF11C"      // fa-keyboard
         text: root.service && root.service.vkVisible
           ? root.label("popup.keyboard.up", "Keyboard (up)")
@@ -226,6 +236,7 @@ Panel {
       Button {
         width: parent.width
         height: Style.space(44)
+        visible: root.tabletMode
         iconText: "\uF130"      // fa-microphone
         text: root.service && root.service.voiceInputOpen
           ? root.label("popup.voice.up", "Voice (open)")
@@ -240,6 +251,10 @@ Panel {
       RotationChoices {
         tablet: root.service
         onPicked: root.close()
+      }
+
+      KeyboardModeChoices {
+        tablet: root.service
       }
 
       Button {

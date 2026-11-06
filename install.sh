@@ -10,8 +10,8 @@
 # clone or the installed plugin directory:
 #
 #   1. helper scripts -> ~/.local/bin/tlit-vk, tlit-rotate, tlit-orient,
-#      tlit-state, tlit-single, tlit-install-wvkbd, tlit-vtext, tlit-mousehop,
-#      tlit-mousehop-toggle
+#      tlit-state, tlit-single, tlit-kbdetect, tlit-install-wvkbd, tlit-vtext,
+#      tlit-mousehop, tlit-mousehop-toggle
 #      (the tlit- prefix keeps them apart from the full plugin's texp-* set)
 #   2. wvkbd-deskintl -> a user-local build with the ▼ collapse key
 #      (~/.local/bin/wvkbd-deskintl; it is the only keyboard backend)
@@ -115,7 +115,7 @@ if [ "$VERIFY" -eq 1 ]; then
   log "Tablet Lite self-check (read-only)"
   fail=0
 
-  for s in tlit-vk tlit-vtext tlit-mousehop tlit-mousehop-toggle tlit-install-wvkbd tlit-rotate tlit-orient tlit-state tlit-single; do
+  for s in tlit-vk tlit-vtext tlit-mousehop tlit-mousehop-toggle tlit-install-wvkbd tlit-rotate tlit-orient tlit-state tlit-single tlit-kbdetect; do
     if [ -x "$BIN_DIR/$s" ]; then ok "helper $BIN_DIR/$s"; else bad "helper missing: $BIN_DIR/$s"; fail=1; fi
   done
 

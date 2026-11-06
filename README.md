@@ -5,8 +5,9 @@ already do: a Home launcher, an on-screen keyboard, a touch trigger for
 Omarchy's own dictation, screen rotation, and a single-window layout.** A lite
 sibling of
 [omarchy-tablet-experience](https://github.com/gmaxxxie/omarchy-tablet-experience),
-for a 2-in-1 where the rest (laptop/tablet mode switching, handwriting, window
-close/move, bar decluttering) is noise.
+for a 2-in-1 where the rest (the full laptop/tablet state machine, handwriting,
+window close/move, bar decluttering) is noise. Unlike the full plugin it has no
+separate modes to manage: the folio keyboard's presence is the mode (v2.3).
 
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
@@ -43,6 +44,19 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
   silently switching to a keyboard with different modifiers. The bar's
   keyboard highlight follows Hyprland's `openlayer` / `closelayer` events, so
   folding the keyboard away with its own **▼** key lights up immediately.
+- **Keyboard-driven tablet mode (v2.3)** — attach/detach the folio keyboard and
+  the UI follows: **detached → tablet** (the ⌨ / 🎤 bar buttons are shown and
+  sensor-following rotation applies), **attached → laptop** (those buttons are
+  hidden, an open keyboard or voice overlay folds away, and the sensor reader
+  stops — the rotation preference is kept, so detaching resumes it). The signal
+  is `tlit-kbdetect` re-read on a udev USB event (two probes, plus a 5 s safety
+  poll), so a detach lands in about a tenth of a second. Besides the X12 id,
+  a non-virtual input device with letter keys also counts, which covers
+  external USB and Bluetooth keyboards (the legacy i8042 and ydotool devices are
+  ignored; pin `OMARCHY_KB_VENDOR` / `OMARCHY_KB_PRODUCT` for strict-id
+  matching). Both picker popups show the detected keyboard and carry the
+  **auto-switch** and manual **tablet mode** toggles, so the behaviour can be
+  frozen and switched by hand.
 - **Voice input** — the bar **🎤** button opens a bottom hold-to-talk overlay.
   Press & hold → `omarchy dictation start`, release → `omarchy dictation stop`.
   That is Omarchy's own dictation command — the same one the `ALT+SPACE` /
@@ -105,12 +119,14 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
   run it two seconds after the keyboard appears, so re-attaching the folio
   repairs itself. Manual: `sudo tlit-folio-touchpad`.
 
-Deliberately absent: laptop/tablet state machine, keyboard-auto-switch,
-handwriting, window management (close / move-to-workspace — the single-window
-layout here only maximizes and restores), bar decluttering, multi-touch
-gestures (the touch-swipe keyboard daemon is gone — the keyboard's ▼ key,
-`SUPER+U` and the bar button cover it), SDDM greeter changes (the lock screen
-is supported).
+Deliberately absent: the full laptop/tablet state machine (rotation presets on
+mode entry, a display reset when docking, bar decluttering), handwriting, window
+management (close / move-to-workspace — the single-window layout here only
+maximizes and restores), multi-touch gestures (the touch-swipe keyboard daemon is
+gone — the keyboard's ▼ key, `SUPER+U` and the bar button cover it), SDDM greeter
+changes (the lock screen is supported). The v2.3 keyboard mode is only what a
+touch surface loses when a keyboard arrives: the on-screen inputs and sensor
+rotation.
 
 Removed in 2.0.0 because it duplicated something that already existed here:
 the dictation backend/state plumbing (Omarchy owns `omarchy dictation`, its
@@ -178,6 +194,7 @@ that and the `wtype` install need sudo. Every modified file gets a
 | Sensor auto-rotate (default) | the picker's **Auto** row · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
 | Set an exact angle | the picker's angle row · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
 | Portrait bar | the icons fold into one **tablet** button → popup with home / keyboard / voice / rotation / single window |
+| Keyboard mode | automatic: detach → tablet, attach → laptop. The picker popups show the detected keyboard and toggle **auto switch** / **tablet mode**; `omarchy-shell maxt.tablet-lite setAutoSwitch off` |
 | Lock screen keyboard | raises automatically on lock; floating **⌨** button right of the password field; **▼** folds it |
 | Open/close voice input | bar **🎤** · `omarchy-shell maxt.tablet-lite voiceInputToggle` |
 | Dictate | press & hold the big mic, release to transcribe |
@@ -190,6 +207,7 @@ that and the `wtype` install need sudo. Every modified file gets a
 IPC: `getState` · `voiceInputToggle|Show|Hide` · `keyboardToggle|Show|Hide` ·
 `cliKeysToggle` · `clearNow` · `rotationNext|rotationPrev` ·
 `setRotation <auto|0|1|2|3>` · `autoRotateToggle` ·
+`setAutoSwitch <on|off>` · `setTabletMode <tablet|laptop>` ·
 `homeToggle|Show|Hide` · `singleAppToggle|On|Off`
 (`omarchy-shell maxt.tablet-lite <method>`).
 
@@ -208,12 +226,14 @@ scripts/tlit-install-wvkbd  user-local wvkbd-deskintl build (pinned v0.21 + SHA-
 scripts/tlit-rotate     rotate display + touch matrix, preserve scale
 scripts/tlit-state      rotation + auto + favourites + single-window preferences (survive restarts)
 scripts/tlit-orient     IIO accelerometer posture probe (auto-rotate)
+scripts/tlit-kbdetect   folio/external keyboard presence (udev-driven tablet mode)
 scripts/tlit-vtext      voxtype post-processing (technical-term table)
 scripts/tlit-mousehop   hand a software-KVM input capture back before typing
 scripts/tlit-mousehop-toggle  mousehop on/off (releases a live capture first)
 scripts/tlit-folio-touchpad  re-bind hid-multitouch on the folio keyboard (root)
 mousehop/               separate bar widget: mousehop KVM state + toggle
 tools/helper-drift      is the copy shared with the full plugin still the same code?
+KeyboardModeChoices.qml keyboard/mode section shared by both bar popups
 config/hypr/tablet-lite.lua  SUPER+U + SUPER+SHIFT+R + above_lock rule
 config/hypr/mousehop.lua     SUPER+SHIFT+K (mousehop on/off)
 config/systemd/tlit-folio-touchpad.service  oneshot: re-bind 2 s after attach
@@ -231,7 +251,7 @@ goes to `/usr/local/bin` together with its unit and rule (and `uninstall.sh`
 removes them with sudo, under the same byte-match rule).
 
 `mousehop`, `rotate` and `vtext` are literally the same program as the full
-plugin's `texp-*` copies (only the prefix differs); `vk`, `orient`,
+plugin's `texp-*` copies (only the prefix differs); `vk`, `orient`, `kbdetect`,
 `install-wvkbd`, `state` and `mousehop-toggle` are lite-only. `tools/helper-drift` checks the three
 shared ones against a full-plugin checkout (`$TEXP_UPSTREAM`, default
 `../omarchy-tablet-experience`) and `--sync` copies the lite version over,
