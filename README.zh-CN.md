@@ -49,7 +49,7 @@
 - 语音和键盘**互斥**：打开一个会自动关掉另一个。
 - **CLI keys + 光标板只在语音模式显示** —— 和按住说话浮层一起出现；键盘打开时
   自动隐藏。
-- **屏幕旋转** —— 状态栏只留**一个** **⟳** 按钮，点开是选择面板：
+- **屏幕旋转** —— 状态栏只留**一个** **平板** 图标按钮（横屏下它点开的是「平板控制」面板），点开是选择面板：
   **自动（传感器）**（默认）+ 0° / 90° / 180° / 270°（这四个角度就是四步
   90°，所以不再另设 ⟲/⟳ 两键）。`SUPER+SHIFT+R` 仍可不开面板直接步进。
   选固定角度会关掉自动；选「自动」交回 `tlit-orient`（读 sysfs 加速度计，
@@ -146,7 +146,7 @@ udev 规则；`--no-system` 可跳过）之外，所有写入都在 `$HOME` 内�
 | 加/减收藏 | 长按图标（**收藏**和**全部应用**页都可以） |
 | 开关虚拟键盘 | `SUPER+U` · 状态栏 **⌨** · `omarchy-shell maxt.tablet-lite keyboardToggle` |
 | 收起键盘 | 键盘上的 **▼** 键 |
-| 旋转 | 状态栏 **⟳** → 选择面板（自动 / 0° / 90° / 180° / 270°）· `SUPER+SHIFT+R` 步进 · `omarchy-shell maxt.tablet-lite rotationNext` |
+| 旋转 | 状态栏 **平板** 图标 → 选择面板（自动 / 0° / 90° / 180° / 270°）· `SUPER+SHIFT+R` 步进 · `omarchy-shell maxt.tablet-lite rotationNext` |
 | 传感器自动旋转（默认） | 面板里的**自动** · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
 | 指定角度 | 面板里的角度行 · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
 | 竖屏状态栏 | 图标折叠成一个**平板按钮** → 弹窗里选 主页 / 键盘 / 语音 / 旋转 / 平板模式 |

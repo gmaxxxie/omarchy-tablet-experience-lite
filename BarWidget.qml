@@ -8,7 +8,10 @@ import qs.Ui
 //   ⌨  on-screen keyboard (same as SUPER+U / `tlit-vk toggle`)
 //   🎤 voice input overlay (hold to talk)
 //   ⟳  rotation: opens ONE picker — auto (default) / 0° / 90° / 180° / 270°
-//      plus ⟲ ⟳ 90° steps — instead of a separate auto-rotate icon
+//      plus ⟲ ⟳ 90° steps — instead of a separate auto-rotate icon. v2.4:
+//      the button carries the tablet glyph (the picker is the landscape
+//      tablet-controls popup — rotation + keyboard/mode), so both
+//      orientations read as "tablet" instead of a bare refresh arrow.
 //
 // In PORTRAIT the bar is much narrower and the icons would collide with the
 // clock/centre widgets, so all of them fold into one tablet button whose popup
@@ -108,12 +111,15 @@ Panel {
     }
 
     // One rotation button: the picker carries auto (the default) and every
-    // angle, so there is no separate compass icon on the bar.
+    // angle, so there is no separate compass icon on the bar. The glyph is
+    // the tablet (U+F10A, same as the portrait tablet button): the picker it
+    // opens is the tablet-controls popup, and a plain rotate-right arrow read
+    // as a generic refresh circle.
     WidgetButton {
       id: rotateButton
       bar: root.bar
       visible: !root.portrait
-      text: "\uF2F9"          // fa-rotate-right
+      text: "\uF10A"          // fa-tablet-button — the "tablet controls" icon
       active: root.service
         ? (root.service.autoOrient || root.service.rotation !== "0") : false
       tooltipText: root.rotateTip()

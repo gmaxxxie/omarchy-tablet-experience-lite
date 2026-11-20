@@ -63,7 +63,8 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
 - Voice and keyboard are **mutually exclusive**: opening one closes the other.
 - **CLI keys + caret pad are voice-mode only** — they appear with the
   hold-to-talk overlay, where there is no keyboard, and fold away with it.
-- **Rotation** — **one** bar button (**⟳**) opens a picker: **Auto (sensor)**,
+- **Rotation** — **one** bar button (the **tablet** glyph; it opens the
+  landscape tablet-controls popup) opens a picker: **Auto (sensor)**,
   the default, plus 0° / 90° / 180° / 270° — the four angles are the four 90°
   steps, so no second pair of ⟲/⟳ buttons. `SUPER+SHIFT+R` still steps the
   display without opening the picker.
@@ -178,7 +179,7 @@ that and the `wtype` install need sudo. Every modified file gets a
 | Add / drop a favourite | long-press a tile (in **Favourites** or **All apps**) |
 | Toggle virtual keyboard | `SUPER+U` · bar **⌨** · `omarchy-shell maxt.tablet-lite keyboardToggle` |
 | Fold the keyboard away | its **▼** key |
-| Rotation | bar **⟳** → picker (Auto / 0° / 90° / 180° / 270°) · `SUPER+SHIFT+R` steps · `omarchy-shell maxt.tablet-lite rotationNext` |
+| Rotation | bar **tablet** glyph → picker (Auto / 0° / 90° / 180° / 270°) · `SUPER+SHIFT+R` steps · `omarchy-shell maxt.tablet-lite rotationNext` |
 | Sensor auto-rotate (default) | the picker's **Auto** row · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
 | Set an exact angle | the picker's angle row · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
 | Portrait bar | the icons fold into one **tablet** button → popup with home / keyboard / voice / rotation / tablet mode |
@@ -204,7 +205,7 @@ IPC: `getState` · `voiceInputToggle|Show|Hide` · `keyboardToggle|Show|Hide` ·
 ```
 Service.qml             QML service: voice pad (mic + caret/CLI keys), VK state, rotation, favourites, keyboard mode
 Home.qml                the launcher (plugin `menu` entry point): favourites + search + app grid
-BarWidget.qml           bar buttons: ⌂ home + ⌨ keyboard + 🎤 voice + ⟳ rotation
+BarWidget.qml           bar buttons: ⌂ home + ⌨ keyboard + 🎤 voice + tablet glyph (rotation picker)
 scripts/tlit-vk         keyboard toggle/show/hide (wvkbd only)
 scripts/tlit-install-wvkbd  user-local wvkbd-deskintl build (pinned v0.21 + SHA-256)
 scripts/tlit-rotate     rotate display + touch matrix, preserve scale
