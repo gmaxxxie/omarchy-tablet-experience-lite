@@ -87,13 +87,16 @@ Panel {
     bar: root.bar
     open: root.opened
     triggerMode: "click"
-    contentWidth: panel.fittedContentWidth(Style.space(300))
+    contentWidth: panel.fittedContentWidth(Style.space(320))
     contentHeight: panel.fittedContentHeight(content.implicitHeight, Style.space(620))
 
     Column {
       id: content
+      // The card pads its content itself (BorderSurface padding = popup
+      // padding, counted by fittedContentHeight) — an extra anchors.margins
+      // here double-padded the sides and overflowed the bottom edge by one
+      // padding, so the last row of buttons sat on the window border.
       anchors.fill: parent
-      anchors.margins: Style.spacing.popupPadding
       spacing: Style.spacing.md
 
       // ---- Home ---------------------------------------------------------
