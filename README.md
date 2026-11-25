@@ -13,7 +13,17 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
 ## What it does
 
-- **Home launcher** — the bar **⌂** button opens a full-screen touch launcher:
+- **One tablet button, one popup (v2.5)** — the bar shows a single **tablet**
+  button in both orientations (lit while the keyboard layer or the voice
+  overlay is actually up). Its popup carries every control as a
+  pick-one-of-N group, so state switching reads directly instead of hiding in
+  toggle highlights: **Home** (launcher row), **Touch input**
+  [Keyboard][Voice][Off] — the keyboard/voice mutual exclusion IS the group,
+  picking one folds the other and [Off] folds both — **Rotation**
+  [Auto (sensor)] + [0°][90°][180°][270°] with the current rotation stated in
+  the section header, and **Keyboard** [Follow][Tablet][Laptop].
+
+- **Home launcher** — the popup's **Home** row opens a full-screen touch launcher:
   a **favourites** grid and an **all-apps** grid with a search field. Tap a tile
   to launch and close; **long-press** a tile to add or drop a favourite. The app
   list, its sort order, the icons (including apps installed after the shell
@@ -27,27 +37,29 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
   **Ctrl / Super / Alt / Shift / AltGr**, **F1–F12**, a **number row** (Chinese
   candidate selection) and **arrows**. Built for the tablet with a visible
   **▼ collapse key** so it can be folded away anywhere. Toggle with `SUPER+U`,
-  the bar **⌨** button, or
+  the popup's **Keyboard** chip, or
   `omarchy-shell maxt.tablet-lite keyboardToggle`. wvkbd is the **only**
   backend: when the lite build is missing the helper says so instead of
   silently switching to a keyboard with different modifiers. The bar's
   keyboard highlight follows Hyprland's `openlayer` / `closelayer` events, so
   folding the keyboard away with its own **▼** key lights up immediately.
 - **Keyboard-driven tablet mode (v2.3)** — attach/detach the folio keyboard and
-  the UI follows: **detached → tablet** (the ⌨ / 🎤 bar buttons are shown and
-  sensor-following rotation applies), **attached → laptop** (those buttons are
-  hidden, an open keyboard or voice overlay folds away, and the sensor reader
+  the UI follows: **detached → tablet** (the **Touch input** section appears
+  in the tablet popup and sensor-following rotation applies), **attached →
+  laptop** (that section hides, an open keyboard or voice overlay folds away,
+  and the sensor reader
   stops — the rotation preference is kept, so detaching resumes it). The signal
   is `tlit-kbdetect` re-read on a udev USB event (two probes, plus a 5 s safety
   poll), so a detach lands in about a tenth of a second. Besides the X12 id,
   a non-virtual input device with letter keys also counts, which covers
   external USB and Bluetooth keyboards (the legacy i8042 and ydotool devices are
   ignored; pin `OMARCHY_KB_VENDOR` / `OMARCHY_KB_PRODUCT` for strict-id
-  matching). Both picker popups show the detected keyboard and carry the
-  **auto-switch** and manual **tablet mode** toggles, so the behaviour can be
-  frozen and switched by hand.
-- **Voice input** — the bar **🎤** button opens a bottom hold-to-talk overlay.
-  Press & hold → `omarchy dictation start`, release → `omarchy dictation stop`.
+  matching). The tablet popup shows the detected keyboard and carries the
+  **[Follow] [Tablet] [Laptop]** group, so the behaviour can be frozen and
+  switched by hand (pinning a mode turns auto-switch off; Follow turns it
+  back on).
+- **Voice input** — the popup's **Voice** chip opens a bottom hold-to-talk
+  overlay. Press & hold → `omarchy dictation start`, release → `omarchy dictation stop`.
   That is Omarchy's own dictation command — the same one the `ALT+SPACE` /
   `Alt_R` / `F9` hotkeys run — so the backend choice (voxtype, superwhisper,
   …), its lock and the typing at the cursor (CJK works in terminals and every
@@ -63,8 +75,7 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
 - Voice and keyboard are **mutually exclusive**: opening one closes the other.
 - **CLI keys + caret pad are voice-mode only** — they appear with the
   hold-to-talk overlay, where there is no keyboard, and fold away with it.
-- **Rotation** — **one** bar button (the **tablet** glyph; it opens the
-  landscape tablet-controls popup) opens a picker: **Auto (sensor)**,
+- **Rotation** — the popup's **Rotation** section: **Auto (sensor)**,
   the default, plus 0° / 90° / 180° / 270° — the four angles are the four 90°
   steps, so no second pair of ⟲/⟳ buttons. `SUPER+SHIFT+R` still steps the
   display without opening the picker.
@@ -83,11 +94,10 @@ Chinese version: [README.zh-CN.md](README.zh-CN.md)
   put back down on unlock. The keyboard is pre-started hidden at shell start
   so raising it under the lock never has to connect a new Wayland client.
 
-- **Portrait-folded bar controls** — at 90°/270° the touch icons
-  (home / keyboard / voice / rotate) collapse into **one tablet
-  button** whose popup carries the same actions at touch size; landscape keeps
-  the direct one-tap icons. This stops the icons colliding with the
-  clock on the narrower portrait bar.
+- **Same controls in both orientations** — at 90°/270° the bar keeps the
+  **same single tablet button** as landscape (portrait bars are narrower and
+  direct icons would collide with the clock); the popup is identical in both,
+  so there is only one interaction to remember.
 
 - **Mousehop KVM switch** (its own bar widget, `maxt.mousehop` — installed
   next to this plugin, not inside it) — shows whether the software-KVM client
@@ -175,17 +185,17 @@ that and the `wtype` install need sudo. Every modified file gets a
 
 | Action | Input |
 |---|---|
-| Home launcher | bar **⌂** · `omarchy-shell maxt.tablet-lite homeToggle` · `omarchy-shell shell toggle maxt.tablet-lite` |
+| Home launcher | bar **tablet** button → **Home** row · `omarchy-shell maxt.tablet-lite homeToggle` · `omarchy-shell shell toggle maxt.tablet-lite` |
 | Add / drop a favourite | long-press a tile (in **Favourites** or **All apps**) |
-| Toggle virtual keyboard | `SUPER+U` · bar **⌨** · `omarchy-shell maxt.tablet-lite keyboardToggle` |
+| Toggle virtual keyboard | `SUPER+U` · popup **Keyboard** chip · `omarchy-shell maxt.tablet-lite keyboardToggle` |
 | Fold the keyboard away | its **▼** key |
-| Rotation | bar **tablet** glyph → picker (Auto / 0° / 90° / 180° / 270°) · `SUPER+SHIFT+R` steps · `omarchy-shell maxt.tablet-lite rotationNext` |
-| Sensor auto-rotate (default) | the picker's **Auto** row · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
-| Set an exact angle | the picker's angle row · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
-| Portrait bar | the icons fold into one **tablet** button → popup with home / keyboard / voice / rotation / tablet mode |
-| Keyboard mode | automatic: detach → tablet, attach → laptop. The picker popups show the detected keyboard and toggle **auto switch** / **tablet mode**; `omarchy-shell maxt.tablet-lite setAutoSwitch off` |
+| Rotation | popup → **Auto / 0° / 90° / 180° / 270°** · `SUPER+SHIFT+R` steps · `omarchy-shell maxt.tablet-lite rotationNext` |
+| Sensor auto-rotate (default) | the popup's **Auto** chip · `omarchy-shell maxt.tablet-lite autoRotateToggle` |
+| Set an exact angle | the popup's angle chips · `omarchy-shell maxt.tablet-lite setRotation 0|1|2|3|auto` |
+| The whole popup | bar **tablet** button (both orientations): Home · Touch input [Keyboard][Voice][Off] · Rotation · Keyboard mode [Follow][Tablet][Laptop] |
+| Keyboard mode | automatic: detach → tablet, attach → laptop. The popup's **Keyboard** section shows the detected keyboard; **[Follow][Tablet][Laptop]** pins a mode (pinning turns auto-switch off); `omarchy-shell maxt.tablet-lite setAutoSwitch off` |
 | Lock screen keyboard | raises automatically on lock; floating **⌨** button right of the password field; **▼** folds it |
-| Open/close voice input | bar **🎤** · `omarchy-shell maxt.tablet-lite voiceInputToggle` |
+| Open/close voice input | popup **Voice** chip · `omarchy-shell maxt.tablet-lite voiceInputToggle` |
 | Dictate | press & hold the big mic, release to transcribe |
 | Fix the text | **Delete** (BackSpace) / **Clear** (select-all+delete; readline `Ctrl+A`+`Ctrl+K` in terminals) / **Enter** |
 | Move the caret | the left-side **← → ↑ ↓** pad |
@@ -205,7 +215,7 @@ IPC: `getState` · `voiceInputToggle|Show|Hide` · `keyboardToggle|Show|Hide` ·
 ```
 Service.qml             QML service: voice pad (mic + caret/CLI keys), VK state, rotation, favourites, keyboard mode
 Home.qml                the launcher (plugin `menu` entry point): favourites + search + app grid
-BarWidget.qml           bar buttons: ⌂ home + ⌨ keyboard + 🎤 voice + tablet glyph (rotation picker)
+BarWidget.qml           the single tablet bar button + its popup (home / touch input / rotation / keyboard mode)
 scripts/tlit-vk         keyboard toggle/show/hide (wvkbd only)
 scripts/tlit-install-wvkbd  user-local wvkbd-deskintl build (pinned v0.21 + SHA-256)
 scripts/tlit-rotate     rotate display + touch matrix, preserve scale

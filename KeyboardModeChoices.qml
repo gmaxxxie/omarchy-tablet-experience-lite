@@ -2,13 +2,14 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 
-// The keyboard / tablet-mode section shared by both bar popups (landscape
-// rotation picker and portrait tablet controls).
+// The keyboard-driven tablet-mode section of the tablet-controls popup.
 //
-// v2.3: the folio keyboard's presence is the tablet mode. This section shows
-// what tlit-kbdetect currently sees, lets the automatic switching be turned
-// off (the mode then stays where it is until the next toggle), and offers the
-// manual tablet/laptop toggle for that case.
+// v2.5: one pick-one-of-three group instead of two independent toggles —
+//   跟随键盘  the folio keyboard decides: attach → laptop, detach → tablet
+//   平板      pin tablet mode (turns auto-switch off)
+//   笔记本    pin laptop mode (turns auto-switch off)
+// Pinning a mode freezes it: attach/detach is ignored until 跟随键盘 is
+// picked again. The header shows what tlit-kbdetect currently sees.
 Column {
   id: root
 
@@ -27,38 +28,39 @@ Column {
     return root.tablet ? root.tablet.t(key) : fallback
   }
 
+  // Which of the three chips is lit.
+  readonly property string value: root.autoSwitch ? "follow" : (root.tabletMode ? "tablet" : "laptop")
+
   PanelSectionHeader {
+    width: parent.width
     text: root.label("kb.header", "Keyboard") + " · "
       + (root.attached
          ? root.label("kb.attached", "connected")
          : root.label("kb.detached", "detached"))
   }
 
-  Button {
+  ButtonGroup {
     width: parent.width
-    height: Style.space(40)
-    iconText: "\uF11C"        // fa-keyboard
-    text: root.autoSwitch
-      ? root.label("kb.auto.on", "Auto switch mode · On")
-      : root.label("kb.auto.off", "Auto switch mode · Off")
-    active: root.autoSwitch
-    tooltipText: root.label("kb.auto.tip", "Attach → laptop, detach → tablet")
-    onClicked: {
-      if (root.tablet) root.tablet.setAutoSwitchMode(!root.autoSwitch)
-    }
-  }
-
-  Button {
-    width: parent.width
-    height: Style.space(40)
-    iconText: "\uF10A"        // fa-tablet
-    text: root.tabletMode
-      ? root.label("mode.on", "Tablet mode · On")
-      : root.label("mode.off", "Tablet mode · Off")
-    active: root.tabletMode
-    tooltipText: root.label("mode.tip", "Touch-only inputs + sensor rotation")
-    onClicked: {
-      if (root.tablet) root.tablet.setTabletMode(!root.tabletMode)
+    focusable: false
+    options: [
+      { value: "follow", label: root.label("mode.follow", "Follow"),
+        tooltip: root.label("kb.auto.tip", "Attach → laptop, detach → tablet") },
+      { value: "tablet", label: root.label("mode.tablet", "Tablet"),
+        tooltip: root.label("mode.tip", "Touch-only inputs + sensor rotation") },
+      { value: "laptop", label: root.label("mode.laptop", "Laptop"),
+        tooltip: root.label("mode.laptop.tip", "Physical keyboard attached") }
+    ]
+    value: root.value
+    onChanged: function(v) {
+      if (!root.tablet) return
+      if (v === "follow") {
+        root.tablet.setAutoSwitchMode(true)
+      } else {
+        // Pinning a mode must actually hold: turn the auto-switch off first,
+        // otherwise the next keyboard probe would flip the mode back.
+        if (root.autoSwitch) root.tablet.setAutoSwitchMode(false)
+        root.tablet.setTabletMode(v === "tablet")
+      }
     }
   }
 }

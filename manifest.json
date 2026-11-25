@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "maxt.tablet-lite",
   "name": "Tablet Lite",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "author": "maxt",
   "license": "MIT",
-  "description": "The tablet core: the on-screen keyboard (wvkbd-deskintl with a visible ▼ collapse key, also on the lock screen), a hold-to-talk pad for Omarchy's own dictation (omarchy dictation start|stop) with Delete/Clear/Enter, caret arrows and a CLI-keys grid for touch-only editing, screen rotation — auto (sensor) by default plus fixed 0°/90°/180°/270°, with the touch calibration matrix kept in step — a touch Home launcher (favourites + search, built on Omarchy's own app library), and keyboard-driven tablet mode (detaching the folio keyboard shows the touch inputs and sensor rotation, re-attaching folds them away). Everything Omarchy 4.5 already provides (dictation backends and their lock, the OSD, the theme colors, the lock state) is used as-is instead of being re-implemented. It also ships maxt.mousehop, a separate one-button bar switch for the mousehop software KVM: it shows whether the pointer and keyboard are armed to cross to the peer machine, and toggles that in one click (SUPER+SHIFT+K), because an active InputCapture session silently drops every local pointer and key event.",
+  "description": "The tablet core: a touch Home launcher (favourites + search, built on Omarchy's own app library), the on-screen keyboard (wvkbd-deskintl with a visible ▼ collapse key, also on the lock screen), a hold-to-talk pad for Omarchy's own dictation (omarchy dictation start|stop) with Delete/Clear/Enter, caret arrows and a CLI-keys grid, screen rotation — auto (sensor) by default plus fixed 0°/90°/180°/270°, with the touch calibration matrix kept in step — and keyboard-driven tablet mode (detaching the folio keyboard shows the touch inputs and sensor rotation, re-attaching folds them away). Everything Omarchy 4.5 already provides (dictation backends and their lock, the OSD, the theme colors, the lock state) is used as-is instead of being re-implemented. It also ships maxt.mousehop, a separate one-button bar switch for the mousehop software KVM: it shows whether the pointer and keyboard are armed to cross to the peer machine, and toggles that in one click (SUPER+SHIFT+K), because an active InputCapture session silently drops every local pointer and key event.",
   "kinds": [
     "service",
     "bar-widget",
@@ -18,8 +18,8 @@
   },
   "keepLoaded": true,
   "barWidget": {
-    "displayName": "Tablet lite: home + keyboard + voice + rotation + tablet mode",
-    "description": "Touch Home launcher (favourites + search over Omarchy's app library) + on-screen keyboard toggle + hold-to-talk pad for omarchy dictation (Delete/Clear/Enter, caret pad, CLI keys) + ONE rotation button opening a picker (auto default, 0°/90°/180°/270°) + a keyboard-driven tablet mode (detach shows the touch inputs, attach hides them); folds into one popup button in portrait",
+    "displayName": "Tablet lite: tablet button (home + keyboard + voice + rotation + mode)",
+    "description": "ONE tablet button on the bar (both orientations); its popup carries the Home launcher row, the touch-input group [Keyboard][Voice][Off] (the mutual exclusion IS the group), rotation (auto default + 0°/90°/180°/270°) and the keyboard mode group [Follow keyboard][Tablet][Laptop]",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right"

@@ -65,7 +65,7 @@ Item {
   Component.onCompleted: console.log("tablet-lite Service LOADED v" + root.pluginVersion)
 
   property var shell: null
-  readonly property string pluginVersion: "2.4.0"
+  readonly property string pluginVersion: "2.5.0"
 
   // ---- labels -------------------------------------------------------------
   // The shell's language (~/.config/omarchy/language, which omarchy exposes as
@@ -90,12 +90,22 @@ Item {
     "mode.on": "Tablet mode · On",
     "mode.off": "Tablet mode · Off",
     "mode.tip": "Touch-only inputs + sensor rotation",
+    "mode.follow": "Follow",
+    "mode.tablet": "Tablet",
+    "mode.laptop": "Laptop",
+    "mode.laptop.tip": "Physical keyboard attached",
+    "touch.header": "Touch input",
+    "touch.kb": "Keyboard",
+    "touch.voice": "Voice",
+    "touch.off": "Off",
+    "touch.off.tip": "Fold both",
     "popup.keyboard": "Keyboard",
     "popup.keyboard.up": "Keyboard (up)",
     "popup.voice": "Voice input",
     "popup.voice.up": "Voice (open)",
     "rotate.header": "Rotation",
     "rotate.auto": "Auto (sensor)",
+    "rotate.auto.tip": "Follow the accelerometer",
     "osd.rotate": "Rotate: %1",
     "osd.auto.on": "Auto-rotate: on (sensor)",
     "osd.auto.off": "Auto-rotate: off",
@@ -141,12 +151,22 @@ Item {
     "mode.on": "平板模式 · 开",
     "mode.off": "平板模式 · 关",
     "mode.tip": "触摸输入 + 传感器旋转",
+    "mode.follow": "跟随键盘",
+    "mode.tablet": "平板",
+    "mode.laptop": "笔记本",
+    "mode.laptop.tip": "物理键盘已接上",
+    "touch.header": "触摸输入",
+    "touch.kb": "键盘",
+    "touch.voice": "语音",
+    "touch.off": "关闭",
+    "touch.off.tip": "两者都收起",
     "popup.keyboard": "屏幕键盘",
     "popup.keyboard.up": "屏幕键盘（已打开）",
     "popup.voice": "语音输入",
     "popup.voice.up": "语音输入（已打开）",
     "rotate.header": "屏幕旋转",
     "rotate.auto": "自动（传感器）",
+    "rotate.auto.tip": "跟随加速度计",
     "osd.rotate": "旋转：%1",
     "osd.auto.on": "自动旋转：开启（传感器）",
     "osd.auto.off": "自动旋转：关闭",

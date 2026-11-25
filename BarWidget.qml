@@ -3,22 +3,23 @@ import Quickshell
 import qs.Commons
 import qs.Ui
 
-// Tablet Lite — bar widget: the entry points this plugin exists for.
-//   ⌂  Home: the touch launcher (favourites + search, Home.qml)
-//   ⌨  on-screen keyboard (same as SUPER+U / `tlit-vk toggle`)
-//   🎤 voice input overlay (hold to talk)
-//   ⟳  rotation: opens ONE picker — auto (default) / 0° / 90° / 180° / 270°
-//      plus ⟲ ⟳ 90° steps — instead of a separate auto-rotate icon. v2.4:
-//      the button carries the tablet glyph (the picker is the landscape
-//      tablet-controls popup — rotation + keyboard/mode), so both
-//      orientations read as "tablet" instead of a bare refresh arrow.
+// Tablet Lite — bar widget (v2.5): ONE tablet button, in both orientations.
 //
-// In PORTRAIT the bar is much narrower and the icons would collide with the
-// clock/centre widgets, so all of them fold into one tablet button whose popup
-// carries the same actions at touch size. The keyboard highlights while the
-// wvkbd layer is mapped, the mic while the overlay is open, the rotate icon
-// whenever the screen is rotated or sensor-following is on, and Home while the
-// launcher is open. v2.4 dropped the single-window layout.
+//   ▣  opens the tablet-controls popup; it lights up only when something is
+//      actually open (keyboard layer mapped or the voice overlay showing).
+//
+// The popup carries every control as a pick-one-of-N group instead of
+// independent toggles, so state switching reads directly:
+//   Home            launcher row (opens the fullscreen Home and closes this)
+//   触摸输入         [键盘][语音][关闭] — the mutual exclusion IS the group:
+//                   picking one closes the other, [关闭] folds both
+//   屏幕旋转        [自动（传感器）] + [0°][90°][180°][270°], current state in
+//                   the section header
+//   键盘            [跟随键盘][平板][笔记本] — follow the folio keyboard or
+//                   pin a mode (pinning turns auto-switch off)
+//
+// v2.4's four separate bar icons (⌂ ⌨ 🎤 ▣) and the landscape/portrait split
+// are gone: one icon to find, one popup, every state a lit chip.
 Panel {
   id: root
   moduleName: "maxt.tablet-lite"
@@ -27,14 +28,18 @@ Panel {
   property var service: bar ? bar.shell.serviceFor("maxt.tablet-lite") : null
 
   // Live monitor transform from the service (1/3 = 90°/270° = portrait).
-  // Reading the live transform, not the persisted preference, keeps the bar
-  // folded even when the display was rotated outside the plugin.
   readonly property bool portrait: root.service ? root.service.portrait : false
 
-  // v2.3: the folio keyboard's presence is the tablet mode. In laptop mode the
-  // touch-only entry points (keyboard, voice) are hidden — a real keyboard is
-  // attached — while Home / rotation stay available.
+  // v2.3: the folio keyboard's presence is the tablet mode. The touch input
+  // section only makes sense without a physical keyboard.
   readonly property bool tabletMode: root.service ? root.service.tabletMode : true
+
+  // The bottom-strip state as ONE value for the touch-input group: which of
+  // the two mutually exclusive inputs is up, or off. Derived, never written —
+  // the service stays the single writer of its own state.
+  readonly property string touchInput: !root.service ? "off"
+    : root.service.vkVisible ? "vk"
+    : root.service.voiceInputOpen ? "voice" : "off"
 
   implicitWidth: row.implicitWidth
   implicitHeight: row.implicitHeight
@@ -49,96 +54,25 @@ Panel {
     return root.service ? root.service.t(key) : fallback
   }
 
-  function rotateTip() {
-    if (!root.service) return "Rotation"
-    return root.service.autoOrient
-      ? root.label("rotate.tip.auto", "Rotation: auto (sensor) — tap to choose")
-      : root.service.tf("rotate.tip.angle", root.service.rotationLabel(root.service.rotation),
-                        "Rotation — tap to choose")
-  }
-
-  // Rotating back to landscape with the portrait popup open would leave a
-  // popup anchored to a hidden button; close it on every such transition.
-  onPortraitChanged: root.close()
+  // Rotating back to landscape with the popup open would leave it anchored to
+  // a hidden button; close on every such transition (the icon is mounted in
+  // both orientations now, but the anchor still moves).
+  onPortraitChanged: if (root.opened) root.close()
 
   Row {
     id: row
     anchors.centerIn: parent
     spacing: Style.spacing.xs
 
-    // Home is first: it is the "where do I start" button on a tablet, and it
-    // is a shell-level panel summon, not a toggle of our own state.
-    WidgetButton {
-      id: homeButton
-      bar: root.bar
-      visible: !root.portrait
-      text: "\uF015"          // fa-house
-      active: root.service ? root.service.homeOpen : false
-      tooltipText: root.label("home.tip", "Home — touch launcher (favourites + search)")
-      onPressed: function() {
-        if (root.service) root.service.homeToggle()
-      }
-    }
-
-    WidgetButton {
-      id: keyboardButton
-      bar: root.bar
-      visible: !root.portrait && root.tabletMode
-      text: "\uF11C"          // fa-keyboard
-      active: root.service ? root.service.vkVisible : false
-      tooltipText: root.service && root.service.vkVisible
-        ? root.label("vk.tip.up", "Keyboard is up — tap to close (Super+U)")
-        : root.label("vk.tip.down", "Keyboard — tap to type on screen (Super+U)")
-      onPressed: function() {
-        if (!root.service) return
-        root.service.toggleVk()
-        root.refresh()
-      }
-    }
-
-    WidgetButton {
-      id: voiceButton
-      bar: root.bar
-      visible: !root.portrait && root.tabletMode
-      text: "\uF130"          // fa-microphone
-      active: root.service ? root.service.voiceInputOpen : false
-      tooltipText: root.service && root.service.voiceInputOpen
-        ? root.label("voice.tip.up", "Hide voice input button")
-        : root.label("voice.tip.down", "Voice input — hold to talk")
-      onPressed: function() {
-        if (root.service) root.service.toggleVoiceInput()
-      }
-    }
-
-    // One rotation button: the picker carries auto (the default) and every
-    // angle, so there is no separate compass icon on the bar. The glyph is
-    // the tablet (U+F10A, same as the portrait tablet button): the picker it
-    // opens is the tablet-controls popup, and a plain rotate-right arrow read
-    // as a generic refresh circle.
-    WidgetButton {
-      id: rotateButton
-      bar: root.bar
-      visible: !root.portrait
-      text: "\uF10A"          // fa-tablet-button — the "tablet controls" icon
-      active: root.service
-        ? (root.service.autoOrient || root.service.rotation !== "0") : false
-      tooltipText: root.rotateTip()
-      onPressed: function() {
-        root.toggle()
-      }
-    }
-
-    // Portrait: one button instead of five, so the bar does not collide with
-    // the centre clock. The popup carries the same actions.
+    // The only icon. Lit while a touch input is actually up (the keyboard
+    // layer is mapped / the voice overlay is showing) or the popup is open —
+    // NOT for sensor rotation: auto-rotate is the normal state and a
+    // permanently lit icon says nothing.
     WidgetButton {
       id: tabletButton
       bar: root.bar
-      visible: root.portrait
       text: "\uF10A"          // fa-tablet
-      active: root.opened || (root.service
-        && (root.service.vkVisible || root.service.voiceInputOpen
-            || root.service.homeOpen
-            || root.service.autoOrient || root.service.rotation !== "0"))
+      active: root.opened || root.touchInput !== "off"
       tooltipText: root.label("tablet.tip", "Tablet controls — home / keyboard / voice / rotation")
       onPressed: function() {
         root.toggle()
@@ -146,102 +80,78 @@ Panel {
     }
   }
 
-  // Landscape: the rotation picker under the rotate icon.
   PopupCard {
-    id: rotatePanel
-    anchorItem: rotateButton
-    owner: root
-    bar: root.bar
-    open: root.opened && !root.portrait
-    triggerMode: "click"
-    contentWidth: rotatePanel.fittedContentWidth(Style.space(240))
-    contentHeight: rotatePanel.fittedContentHeight(rotateContent.implicitHeight)
-
-    Column {
-      id: rotateContent
-      anchors.fill: parent
-      anchors.margins: Style.spacing.popupPadding
-      spacing: Style.spacing.sm
-
-      RotationChoices {
-        tablet: root.service
-        onPicked: root.close()
-      }
-
-      KeyboardModeChoices {
-        tablet: root.service
-      }
-    }
-  }
-
-  // Portrait: everything in one popup.
-  PopupCard {
-    id: tabletPanel
+    id: panel
     anchorItem: tabletButton
     owner: root
     bar: root.bar
-    open: root.opened && root.portrait
+    open: root.opened
     triggerMode: "click"
-    contentWidth: tabletPanel.fittedContentWidth(Style.space(240))
-    contentHeight: tabletPanel.fittedContentHeight(controlList.implicitHeight)
+    contentWidth: panel.fittedContentWidth(Style.space(240))
+    contentHeight: panel.fittedContentHeight(content.implicitHeight, Style.space(520))
 
     Column {
-      id: controlList
+      id: content
       anchors.fill: parent
       anchors.margins: Style.spacing.popupPadding
       spacing: Style.spacing.sm
 
-      PanelSectionHeader {
-        text: root.label("tablet.header", "Tablet")
-      }
-
+      // ---- Home ---------------------------------------------------------
       Button {
         width: parent.width
         height: Style.space(44)
         iconText: "\uF015"      // fa-house
         text: root.label("home.row", "Home")
         active: root.service ? root.service.homeOpen : false
+        tooltipText: root.label("home.tip", "Home — touch launcher (favourites + search)")
         onClicked: {
           if (root.service) root.service.homeToggle()
           root.close()
         }
       }
 
-      Button {
+      // ---- Touch input: keyboard / voice / off --------------------------
+      // One group for the mutually exclusive pair: picking a chip opens that
+      // input and the service folds the other; picking 关闭 folds both. The
+      // lit chip IS the current state.
+      PanelSectionHeader {
         width: parent.width
-        height: Style.space(44)
         visible: root.tabletMode
-        iconText: "\uF11C"      // fa-keyboard
-        text: root.service && root.service.vkVisible
-          ? root.label("popup.keyboard.up", "Keyboard (up)")
-          : root.label("popup.keyboard", "Keyboard")
-        active: root.service ? root.service.vkVisible : false
-        onClicked: {
-          if (root.service) root.service.toggleVk()
-          root.close()
+        text: root.label("touch.header", "Touch input")
+      }
+
+      ButtonGroup {
+        width: parent.width
+        visible: root.tabletMode
+        focusable: false
+        options: [
+          { value: "vk", label: root.label("touch.kb", "Keyboard"),
+            tooltip: root.label("vk.tip.down", "On-screen keyboard") },
+          { value: "voice", label: root.label("touch.voice", "Voice"),
+            tooltip: root.label("voice.tip.down", "Hold to talk") },
+          { value: "off", label: root.label("touch.off", "Off"),
+            tooltip: root.label("touch.off.tip", "Fold both") }
+        ]
+        value: root.touchInput
+        onChanged: function(v) {
+          if (!root.service) return
+          if (v === "vk") {
+            if (!root.service.vkVisible) { root.service.showVk(); root.refresh() }
+          } else if (v === "voice") {
+            if (!root.service.voiceInputOpen) root.service.showVoiceInput()
+          } else {
+            if (root.service.vkVisible) { root.service.hideVk(); root.refresh() }
+            if (root.service.voiceInputOpen) root.service.hideVoiceInput()
+          }
         }
       }
 
-      Button {
-        width: parent.width
-        height: Style.space(44)
-        visible: root.tabletMode
-        iconText: "\uF130"      // fa-microphone
-        text: root.service && root.service.voiceInputOpen
-          ? root.label("popup.voice.up", "Voice (open)")
-          : root.label("popup.voice", "Voice input")
-        active: root.service ? root.service.voiceInputOpen : false
-        onClicked: {
-          if (root.service) root.service.toggleVoiceInput()
-          root.close()
-        }
-      }
-
+      // ---- Rotation ------------------------------------------------------
       RotationChoices {
         tablet: root.service
-        onPicked: root.close()
       }
 
+      // ---- Keyboard-driven mode -----------------------------------------
       KeyboardModeChoices {
         tablet: root.service
       }
