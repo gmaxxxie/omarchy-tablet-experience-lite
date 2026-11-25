@@ -21,7 +21,7 @@ Column {
   property var tablet: null
 
   width: parent ? parent.width : 0
-  spacing: Style.spacing.sm
+  spacing: Style.spacing.md
 
   function label(key, fallback) {
     return root.tablet ? root.tablet.t(key) : fallback
@@ -42,7 +42,7 @@ Column {
 
   Button {
     width: parent.width
-    height: Style.space(40)
+    height: Style.space(44)
     iconText: "\uF14E"        // fa-compass
     text: root.label("rotate.auto", "Auto (sensor)")
     active: root.tablet ? root.tablet.autoOrient : false
@@ -67,7 +67,7 @@ Column {
         readonly property var angleLabels: ["0°", "90°", "180°", "270°"]
         readonly property int angleIndex: Number(modelData)
         width: (angleRow.width - angleRow.spacing * 3) / 4
-        height: Style.space(40)
+        height: Style.space(44)
         // Fixed labels: root.rotationLabel() answers "auto" while sensor
         // following is on, which would make all four buttons read "auto".
         text: angleLabels[angleIndex] || (modelData + "°")

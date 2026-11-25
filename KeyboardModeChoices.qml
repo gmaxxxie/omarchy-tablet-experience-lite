@@ -18,7 +18,7 @@ Column {
   property var tablet: null
 
   width: parent ? parent.width : 0
-  spacing: Style.spacing.sm
+  spacing: Style.spacing.md
 
   readonly property bool attached: root.tablet ? root.tablet.kbAttached : true
   readonly property bool tabletMode: root.tablet ? root.tablet.tabletMode : true
@@ -42,6 +42,7 @@ Column {
   ButtonGroup {
     width: parent.width
     focusable: false
+    fontSize: Style.font.title
     options: [
       { value: "follow", label: root.label("mode.follow", "Follow"),
         tooltip: root.label("kb.auto.tip", "Attach → laptop, detach → tablet") },

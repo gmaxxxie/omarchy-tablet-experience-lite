@@ -87,19 +87,19 @@ Panel {
     bar: root.bar
     open: root.opened
     triggerMode: "click"
-    contentWidth: panel.fittedContentWidth(Style.space(240))
-    contentHeight: panel.fittedContentHeight(content.implicitHeight, Style.space(520))
+    contentWidth: panel.fittedContentWidth(Style.space(300))
+    contentHeight: panel.fittedContentHeight(content.implicitHeight, Style.space(620))
 
     Column {
       id: content
       anchors.fill: parent
       anchors.margins: Style.spacing.popupPadding
-      spacing: Style.spacing.sm
+      spacing: Style.spacing.md
 
       // ---- Home ---------------------------------------------------------
       Button {
         width: parent.width
-        height: Style.space(44)
+        height: Style.space(48)
         iconText: "\uF015"      // fa-house
         text: root.label("home.row", "Home")
         active: root.service ? root.service.homeOpen : false
@@ -124,6 +124,7 @@ Panel {
         width: parent.width
         visible: root.tabletMode
         focusable: false
+        fontSize: Style.font.title
         options: [
           { value: "vk", label: root.label("touch.kb", "Keyboard"),
             tooltip: root.label("vk.tip.down", "On-screen keyboard") },
