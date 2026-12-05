@@ -33,13 +33,18 @@
 # the touch device when it turns one, so the touch matrix stays ours.
 set -eu
 
+usage() {
+  echo "usage: tlit-rotate [-s] [--scale V] <0|1|2|3|next|prev>" >&2
+  exit 2
+}
+
 SILENT=0
 OPT_SCALE=""
 ARG=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -s|--silent) SILENT=1; shift ;;
-    --scale) OPT_SCALE="${2:-}"; shift 2 ;;
+    --scale) [ "$#" -ge 2 ] || usage; OPT_SCALE="$2"; shift 2 ;;
     --scale=*) OPT_SCALE="${1#--scale=}"; shift ;;
     *) ARG="$1"; shift ;;
   esac
@@ -84,7 +89,7 @@ case "$ARG" in
   0|1|2|3) N="$ARG" ;;
   next) N=$(( (CUR + 1) % 4 )) ;;
   prev) N=$(( (CUR + 3) % 4 )) ;;
-  *) echo "usage: tlit-rotate [-s] [--scale V] <0|1|2|3|next|prev>" >&2; exit 2 ;;
+  *) usage ;;
 esac
 
 case "$N" in
@@ -109,17 +114,23 @@ esac
 
 # An explicit --scale is applied first, by Omarchy's own scaling command where
 # there is one, so the turn below reads it as the monitor's current scale and
-# saves the two together.
-if [ -n "$OPT_SCALE" ] && command -v omarchy-hyprland-monitor-scaling >/dev/null 2>&1; then
-  omarchy-hyprland-monitor-scaling --monitor "$DISP" "$SCALE" >/dev/null 2>&1 || true
+# saves the two together. If that command is absent or refuses the value (it
+# only accepts 1..4), skip the helper so hl.monitor applies both together.
+SCALE_OK=1
+if [ -n "$OPT_SCALE" ]; then
+  if ! command -v omarchy-hyprland-monitor-scaling >/dev/null 2>&1 \
+      || ! omarchy-hyprland-monitor-scaling --monitor "$DISP" "$SCALE" >/dev/null 2>&1; then
+    SCALE_OK=0
+  fi
 fi
 
 # Omarchy 4.6+ owns per-monitor rotation, so ask it: it persists the angle and
-# keeps the layout in order. Older installs, and a helper that fails, fall back
-# to moving the running compositor only.
-if ! command -v omarchy-hyprland-monitor-rotate >/dev/null 2>&1 \
+# keeps the layout in order. Older installs, an out-of-range --scale, or a
+# helper that fails fall back to moving the running compositor only.
+if [ "$SCALE_OK" -eq 0 ] \
+    || ! command -v omarchy-hyprland-monitor-rotate >/dev/null 2>&1 \
     || ! command -v jq >/dev/null 2>&1 \
-    || ! omarchy-hyprland-monitor-rotate --monitor "$DISP" "$((N * 90))" >/dev/null; then
+    || ! omarchy-hyprland-monitor-rotate --monitor "$DISP" "$((N * 90))" >/dev/null 2>&1; then
   hyprctl eval "hl.monitor({ output = \"${DISP}\", transform = ${N}, scale = ${SCALE} })" >/dev/null
 fi
 # Keep the touch device's calibration matrix in step with the screen, or taps
