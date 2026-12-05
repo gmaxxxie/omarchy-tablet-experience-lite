@@ -218,7 +218,7 @@ Home.qml                the launcher (plugin `menu` entry point): favourites + s
 BarWidget.qml           the single tablet bar button + its popup (home / touch input / rotation / keyboard mode)
 scripts/tlit-vk         keyboard toggle/show/hide (wvkbd only)
 scripts/tlit-install-wvkbd  user-local wvkbd-deskintl build (pinned v0.21 + SHA-256)
-scripts/tlit-rotate     rotate display + touch matrix, preserve scale
+scripts/tlit-rotate     rotate display (saved as the monitor's rotation on Omarchy 4.6+) + touch matrix, preserve scale
 scripts/tlit-state      rotation + auto + favourites + kbauto preferences (survive restarts)
 scripts/tlit-orient     IIO accelerometer posture probe (auto-rotate)
 scripts/tlit-kbdetect   folio/external keyboard presence (udev-driven tablet mode)

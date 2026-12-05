@@ -24,6 +24,13 @@
 # (input:touchdevice:transform, default 0 = identity), so a rotated screen
 # would mis-map taps. The touch-device transform is therefore set to the SAME
 # value as the monitor transform.
+#
+# On Omarchy 4.6+ the turn itself goes through omarchy-hyprland-monitor-rotate:
+# it saves the angle as that monitor's rotation, which
+# default/hypr/monitor-settings.lua re-applies whenever the config loads or the
+# monitor arrives, and beside other monitors it swaps the mode's width and
+# height so the layout closes up around the turned screen. Omarchy does not map
+# the touch device when it turns one, so the touch matrix stays ours.
 set -eu
 
 SILENT=0
@@ -100,7 +107,21 @@ case "$SCALE" in
   ''|*[!0-9.]*) SCALE=1 ;;
 esac
 
-hyprctl eval "hl.monitor({ output = \"${DISP}\", transform = ${N}, scale = ${SCALE} })" >/dev/null
+# An explicit --scale is applied first, by Omarchy's own scaling command where
+# there is one, so the turn below reads it as the monitor's current scale and
+# saves the two together.
+if [ -n "$OPT_SCALE" ] && command -v omarchy-hyprland-monitor-scaling >/dev/null 2>&1; then
+  omarchy-hyprland-monitor-scaling --monitor "$DISP" "$SCALE" >/dev/null 2>&1 || true
+fi
+
+# Omarchy 4.6+ owns per-monitor rotation, so ask it: it persists the angle and
+# keeps the layout in order. Older installs, and a helper that fails, fall back
+# to moving the running compositor only.
+if ! command -v omarchy-hyprland-monitor-rotate >/dev/null 2>&1 \
+    || ! command -v jq >/dev/null 2>&1 \
+    || ! omarchy-hyprland-monitor-rotate --monitor "$DISP" "$((N * 90))" >/dev/null; then
+  hyprctl eval "hl.monitor({ output = \"${DISP}\", transform = ${N}, scale = ${SCALE} })" >/dev/null
+fi
 # Keep the touch device's calibration matrix in step with the screen, or taps
 # land mirrored/mis-mapped on a rotated display.
 hyprctl eval "hl.config({ input = { touchdevice = { transform = ${N} } } })" >/dev/null 2>&1 || true
