@@ -4,11 +4,14 @@
 KVM）现在开没开，点一下切换。装在 `~/.config/omarchy/plugins/maxt.mousehop`
 而不是并进 tablet-lite —— KVM 不是平板功能，两个插件可以各自装卸。
 
+图标只用**字形**区分状态：三种状态都是同样的栏前景色、同样不透明，
+不变红、不变暗。
+
 | 图标 | 含义 |
 |---|---|
-| 关着的拨动开关（`fa-toggle-off`） | mousehop **关**：不抓取，指针和键盘全留本机 |
-| 红色 ⇄（`fa-arrows-left-right`） | mousehop **开**：指针推到对端边缘就跨过去，指针+键盘交给对端 |
-| 变暗 | daemon 没在跑，读不到状态 |
+| 断链（`fa-unlink`） | mousehop **关**：不抓取，指针和键盘全留本机 |
+| 链环（`fa-link`） | mousehop **开**：指针推到对端边缘就跨过去，指针+键盘交给对端 |
+| 警告三角（`fa-warning`） | daemon 没在跑，读不到状态 |
 
 点击 = `tlit-mousehop-toggle toggle`，和 `SUPER + SHIFT + K`
 （`config/hypr/mousehop.lua`）同一个动作。

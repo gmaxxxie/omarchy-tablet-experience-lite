@@ -66,6 +66,13 @@ BarWidget {
     root.active = any
   }
 
+  // The state is the glyph alone: every state draws in the bar's normal
+  // foreground and full opacity, so nothing reads as "highlighted" or
+  // "dimmed" — only as a different icon.
+  readonly property string glyph: !root.known ? "\uf071"  // fa-warning — daemon down
+    : root.active ? "\uf0c1"                             // fa-link    — armed, pointer can cross
+    : "\uf127"                                           // fa-unlink  — off, everything stays local
+
   readonly property string tip: {
     if (!root.known) return "mousehop 没在运行 — 点击尝试开启（SUPER+SHIFT+K）"
     if (root.busy) return "mousehop: 切换中…"
@@ -119,9 +126,10 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.active ? "\uf0ec" : "\uf204"   // fa-arrows-left-right : fa-toggle-off
-    active: root.active
-    dimmed: !root.known
+    text: root.glyph
+    // No active colour and no dimming: state is the glyph.
+    active: false
+    useActiveColor: false
     slotSize: Style.bar.statusSlot
     tooltipText: root.tip
     onPressed: function(b) {
